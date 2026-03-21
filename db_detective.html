@@ -1,0 +1,1595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DB Detective — Case 1: Gala Murder</title>
+<link href="https://fonts.googleapis.com/css2?family=Special+Elite&family=Share+Tech+Mono&family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --cream: #f5f0e8;
+    --paper: #ede6d3;
+    --aged: #d4c9a8;
+    --ink: #1a1410;
+    --ink-fade: #3d3020;
+    --red: #8b1a1a;
+    --gold: #c4932a;
+    --gold-light: #e8c46a;
+    --green-term: #00ff88;
+    --terminal-bg: #0d0f0b;
+    --terminal-border: #1e3d1e;
+    --correct: #1a4d1a;
+    --wrong: #4d1a1a;
+    --accent: #5c3d00;
+  }
+
+  body {
+    background: #12100d;
+    color: var(--cream);
+    font-family: 'Crimson Text', serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  .scanlines {
+    position: fixed; inset: 0; pointer-events: none; z-index: 999;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.08) 2px, rgba(0,0,0,0.08) 4px);
+  }
+
+  header {
+    border-bottom: 2px solid var(--gold);
+    padding: 1.5rem 2rem;
+    display: flex;
+    align-items: center;
+    gap: 2rem;
+    background: #0a0906;
+    position: sticky; top: 0; z-index: 100;
+  }
+
+  .logo {
+    font-family: 'Special Elite', cursive;
+    font-size: 1.6rem;
+    color: var(--gold);
+    letter-spacing: 2px;
+    white-space: nowrap;
+  }
+
+  .logo span { color: var(--cream); font-size: 0.9rem; display: block; letter-spacing: 4px; margin-top: -4px; }
+
+  .case-badge {
+    background: var(--red);
+    color: var(--cream);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.75rem;
+    padding: 4px 12px;
+    letter-spacing: 2px;
+    border: 1px solid #c44;
+  }
+
+  .header-progress {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .clue-counter {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.8rem;
+    color: var(--gold);
+  }
+
+  .suspect-count {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.8rem;
+    color: #ff6666;
+  }
+
+  main {
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    min-height: calc(100vh - 80px);
+  }
+
+  aside {
+    background: #0d0b08;
+    border-right: 1px solid #2a2010;
+    padding: 1.5rem;
+    overflow-y: auto;
+    max-height: calc(100vh - 80px);
+    position: sticky;
+    top: 80px;
+  }
+
+  .section-title {
+    font-family: 'Special Elite', cursive;
+    font-size: 0.7rem;
+    letter-spacing: 4px;
+    color: var(--gold);
+    text-transform: uppercase;
+    margin-bottom: 1rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid #2a2010;
+  }
+
+  .case-file {
+    background: var(--ink);
+    border: 1px solid #2a2010;
+    padding: 1rem;
+    margin-bottom: 1.5rem;
+    font-size: 0.9rem;
+    line-height: 1.6;
+    color: var(--aged);
+    position: relative;
+  }
+
+  .case-file::before {
+    content: 'CLASSIFIED';
+    position: absolute;
+    top: -8px; right: 10px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.6rem;
+    background: var(--red);
+    color: white;
+    padding: 1px 8px;
+    letter-spacing: 2px;
+  }
+
+  .schema-block {
+    margin-bottom: 1.5rem;
+  }
+
+  .table-schema {
+    background: #080806;
+    border: 1px solid #1e2e1e;
+    border-left: 3px solid var(--gold);
+    padding: 0.75rem;
+    margin-bottom: 0.75rem;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--green-term);
+  }
+
+  .table-name {
+    color: var(--gold-light);
+    font-weight: bold;
+    margin-bottom: 0.4rem;
+    font-size: 0.75rem;
+  }
+
+  .col-line { color: #7a9a7a; line-height: 1.8; }
+  .col-line .col-name { color: #aaffaa; }
+  .col-line .col-type { color: #6699aa; }
+  .col-line .col-note { color: #5a7a5a; font-style: italic; }
+
+  .witnesses-panel {
+    margin-bottom: 1.5rem;
+  }
+
+  .witness-card {
+    background: var(--ink);
+    border: 1px solid #2a2010;
+    padding: 0.75rem;
+    margin-bottom: 0.5rem;
+    cursor: pointer;
+    transition: border-color 0.2s;
+    font-size: 0.85rem;
+  }
+
+  .witness-card:hover { border-color: var(--gold); }
+  .witness-card.active { border-color: var(--gold); background: #1a1408; }
+
+  .witness-name { color: var(--gold); font-family: 'Share Tech Mono', monospace; font-size: 0.75rem; margin-bottom: 0.3rem; }
+  .witness-quote { color: var(--aged); font-style: italic; font-size: 0.8rem; line-height: 1.4; }
+
+  .clue-board {
+    margin-top: 1.5rem;
+  }
+
+  .clue-item {
+    background: #1a1308;
+    border-left: 3px solid var(--gold);
+    padding: 0.5rem 0.75rem;
+    margin-bottom: 0.5rem;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--green-term);
+    animation: fadeIn 0.5s ease;
+  }
+
+  @keyframes fadeIn { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: translateX(0); } }
+
+  .workspace {
+    padding: 2rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+
+  .briefing-panel {
+    background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.02'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E"), linear-gradient(135deg, #1a1308 0%, #120f06 100%);
+    border: 1px solid #2a2010;
+    padding: 2rem;
+    position: relative;
+  }
+
+  .briefing-title {
+    font-family: 'Special Elite', cursive;
+    font-size: 1.8rem;
+    color: var(--gold);
+    margin-bottom: 0.5rem;
+    text-shadow: 0 0 30px rgba(196,147,42,0.3);
+  }
+
+  .briefing-subtitle {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.8rem;
+    color: var(--red);
+    letter-spacing: 3px;
+    margin-bottom: 1.5rem;
+  }
+
+  .briefing-text {
+    font-size: 1rem;
+    line-height: 1.8;
+    color: var(--aged);
+    max-width: 700px;
+  }
+
+  .briefing-text strong { color: var(--cream); }
+
+  .hotel-map {
+    display: grid;
+    grid-template-rows: repeat(4, 1fr);
+    gap: 4px;
+    background: #0a0806;
+    border: 1px solid #2a2010;
+    padding: 1rem;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.65rem;
+    margin-top: 1rem;
+  }
+
+  .hotel-floor {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .floor-label {
+    color: var(--gold);
+    width: 60px;
+    font-size: 0.6rem;
+    flex-shrink: 0;
+  }
+
+  .floor-rooms {
+    display: flex;
+    gap: 3px;
+    flex-wrap: wrap;
+  }
+
+  .room {
+    width: 32px;
+    height: 28px;
+    border: 1px solid #2a2010;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.55rem;
+    color: #5a7060;
+    cursor: default;
+    transition: all 0.2s;
+  }
+
+  .room.victim { border-color: var(--red); background: #1a0505; color: var(--red); }
+  .room.occupied { border-color: #2a3020; background: #0d1208; color: #4a6040; }
+  .room.empty { border-color: #1a1a10; color: #2a2a20; }
+  .room.special { border-color: var(--gold); background: #1a1200; color: var(--gold); }
+
+  .terminal-panel {
+    background: var(--terminal-bg);
+    border: 1px solid var(--terminal-border);
+    border-top: 3px solid var(--green-term);
+    font-family: 'Share Tech Mono', monospace;
+    display: flex;
+    flex-direction: column;
+    min-height: 400px;
+  }
+
+  .terminal-header {
+    background: #0a1a0a;
+    padding: 0.5rem 1rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    border-bottom: 1px solid var(--terminal-border);
+  }
+
+  .term-dot { width: 10px; height: 10px; border-radius: 50%; }
+  .term-dot.r { background: #ff5f57; }
+  .term-dot.y { background: #febc2e; }
+  .term-dot.g { background: #28c840; }
+
+  .terminal-title { color: var(--green-term); font-size: 0.7rem; letter-spacing: 2px; opacity: 0.7; }
+
+  .output-area {
+    flex: 1;
+    padding: 1rem;
+    overflow-y: auto;
+    max-height: 280px;
+    font-size: 0.75rem;
+    line-height: 1.6;
+  }
+
+  .output-line { margin-bottom: 0.25rem; }
+  .output-line.system { color: #3a6a3a; }
+  .output-line.query { color: var(--gold-light); }
+  .output-line.error { color: #ff6666; }
+  .output-line.success { color: var(--green-term); }
+  .output-line.info { color: #66aaff; }
+  .output-line.hint { color: #aa88ff; }
+
+  .result-table-wrap { overflow-x: auto; margin: 0.5rem 0 1rem; }
+
+  .result-table {
+    border-collapse: collapse;
+    font-size: 0.7rem;
+    min-width: 400px;
+  }
+
+  .result-table th {
+    background: #0a2a0a;
+    color: var(--green-term);
+    padding: 4px 12px;
+    border: 1px solid #1e3d1e;
+    text-align: left;
+    font-size: 0.65rem;
+    letter-spacing: 1px;
+  }
+
+  .result-table td {
+    padding: 3px 12px;
+    border: 1px solid #0e200e;
+    color: #aaccaa;
+  }
+
+  .result-table tr:nth-child(even) td { background: #080f08; }
+  .result-table tr.highlight-row td { background: #1a2a0a; color: #ccffaa; }
+
+  .input-area {
+    border-top: 1px solid var(--terminal-border);
+    padding: 0.75rem 1rem;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+  }
+
+  .prompt-symbol {
+    color: var(--green-term);
+    font-size: 0.85rem;
+    padding-top: 6px;
+    flex-shrink: 0;
+  }
+
+  .sql-input {
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--green-term);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.8rem;
+    resize: none;
+    line-height: 1.5;
+    min-height: 60px;
+    caret-color: var(--green-term);
+  }
+
+  .sql-input::placeholder { color: #1e4a1e; }
+
+  .run-btn {
+    background: #0a2a0a;
+    border: 1px solid #1e4a1e;
+    color: var(--green-term);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.7rem;
+    padding: 6px 16px;
+    cursor: pointer;
+    letter-spacing: 1px;
+    transition: all 0.2s;
+    white-space: nowrap;
+    align-self: flex-end;
+  }
+
+  .run-btn:hover { background: #0f3a0f; border-color: var(--green-term); }
+  .run-btn:active { transform: scale(0.97); }
+
+  .challenges-panel {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 1rem;
+  }
+
+  .challenge-card {
+    background: #0d0b08;
+    border: 1px solid #2a2010;
+    padding: 1rem;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .challenge-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 4px; height: 100%;
+    background: var(--gold);
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .challenge-card:hover::before { opacity: 1; }
+  .challenge-card:hover { border-color: var(--gold); background: #121008; }
+  .challenge-card.solved { border-color: #1a4a1a; }
+  .challenge-card.solved::before { background: #28c840; opacity: 1; }
+  .challenge-card.active { border-color: var(--gold); background: #1a1408; }
+  .challenge-card.active::before { opacity: 1; }
+
+  .challenge-number {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--gold);
+    letter-spacing: 2px;
+    margin-bottom: 0.4rem;
+  }
+
+  .challenge-title {
+    font-family: 'Special Elite', cursive;
+    font-size: 1rem;
+    color: var(--cream);
+    margin-bottom: 0.4rem;
+  }
+
+  .challenge-desc {
+    font-size: 0.8rem;
+    color: #7a6a50;
+    line-height: 1.5;
+  }
+
+  .challenge-tags {
+    display: flex;
+    gap: 4px;
+    margin-top: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  .tag {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.6rem;
+    background: #1a1508;
+    color: var(--gold);
+    border: 1px solid #2a2010;
+    padding: 2px 8px;
+    letter-spacing: 1px;
+  }
+
+  .tag.hard { border-color: var(--red); color: #ff8888; background: #1a0808; }
+  .tag.medium { border-color: #6a5000; color: #cc9933; }
+  .tag.easy { border-color: #0a3a0a; color: #44aa44; }
+
+  .solved-badge {
+    position: absolute;
+    top: 8px; right: 8px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.6rem;
+    color: #28c840;
+    letter-spacing: 1px;
+  }
+
+  .accusation-panel {
+    background: linear-gradient(135deg, #1a0505, #0d0302);
+    border: 2px solid var(--red);
+    padding: 2rem;
+  }
+
+  .acc-title {
+    font-family: 'Special Elite', cursive;
+    font-size: 1.4rem;
+    color: var(--red);
+    margin-bottom: 1rem;
+    letter-spacing: 2px;
+  }
+
+  .acc-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .acc-field label {
+    display: block;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.65rem;
+    color: #aa5555;
+    letter-spacing: 2px;
+    margin-bottom: 0.4rem;
+  }
+
+  .acc-field select, .acc-field input {
+    width: 100%;
+    background: #0a0202;
+    border: 1px solid #3a1010;
+    color: var(--cream);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.75rem;
+    padding: 6px 10px;
+    outline: none;
+  }
+
+  .acc-field select:focus, .acc-field input:focus {
+    border-color: var(--red);
+  }
+
+  .accuse-btn {
+    background: var(--red);
+    border: none;
+    color: var(--cream);
+    font-family: 'Special Elite', cursive;
+    font-size: 1.1rem;
+    padding: 12px 40px;
+    cursor: pointer;
+    letter-spacing: 3px;
+    transition: all 0.2s;
+    display: block;
+    width: 100%;
+  }
+
+  .accuse-btn:hover { background: #aa2222; }
+  .accuse-btn:disabled { background: #2a0505; color: #5a3030; cursor: not-allowed; }
+
+  .verdict-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.95);
+    z-index: 1000;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+  }
+
+  .verdict-overlay.show { display: flex; }
+
+  .verdict-box {
+    background: #0a0806;
+    border: 2px solid var(--gold);
+    padding: 3rem 4rem;
+    text-align: center;
+    max-width: 600px;
+    animation: slideIn 0.5s ease;
+  }
+
+  @keyframes slideIn { from { transform: translateY(40px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+  .verdict-title {
+    font-family: 'Special Elite', cursive;
+    font-size: 2.5rem;
+    margin-bottom: 1rem;
+  }
+
+  .verdict-box.correct .verdict-title { color: var(--green-term); }
+  .verdict-box.wrong .verdict-title { color: var(--red); }
+
+  .verdict-text { font-size: 1rem; line-height: 1.8; color: var(--aged); margin-bottom: 2rem; }
+
+  .verdict-btn {
+    background: transparent;
+    border: 1px solid var(--gold);
+    color: var(--gold);
+    font-family: 'Special Elite', cursive;
+    font-size: 1rem;
+    padding: 10px 30px;
+    cursor: pointer;
+    letter-spacing: 2px;
+    transition: all 0.2s;
+  }
+  .verdict-btn:hover { background: var(--gold); color: var(--ink); }
+
+  .tab-bar {
+    display: flex;
+    gap: 0;
+    border-bottom: 1px solid #2a2010;
+    margin-bottom: 1.5rem;
+  }
+
+  .tab {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.7rem;
+    padding: 8px 20px;
+    cursor: pointer;
+    color: #5a4a30;
+    border-bottom: 2px solid transparent;
+    letter-spacing: 1px;
+    transition: all 0.2s;
+  }
+
+  .tab:hover { color: var(--gold); }
+  .tab.active { color: var(--gold); border-bottom-color: var(--gold); background: #0a0800; }
+
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  .hint-btn {
+    background: transparent;
+    border: 1px solid #3a2a10;
+    color: #7a6a40;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.65rem;
+    padding: 4px 12px;
+    cursor: pointer;
+    letter-spacing: 1px;
+    margin-left: auto;
+    transition: all 0.2s;
+  }
+  .hint-btn:hover { border-color: var(--gold); color: var(--gold); }
+
+  .row-count { font-family: 'Share Tech Mono', monospace; font-size: 0.65rem; color: #3a6a3a; margin-top: 4px; }
+
+  .progress-bar-wrap {
+    background: #1a1408;
+    border: 1px solid #2a2010;
+    height: 6px;
+    margin-top: 0.5rem;
+  }
+
+  .progress-bar {
+    background: var(--gold);
+    height: 100%;
+    transition: width 0.5s ease;
+  }
+
+  .notice {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.7rem;
+    color: #6a9a6a;
+    background: #050f05;
+    border: 1px solid #1a2a1a;
+    padding: 8px 12px;
+    margin-bottom: 0.5rem;
+  }
+
+  .challenge-hint {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.7rem;
+    color: #aa88ff;
+    background: #0a080f;
+    border: 1px solid #1a1530;
+    padding: 8px 12px;
+    margin-top: 0.5rem;
+    display: none;
+  }
+
+  .challenge-hint.visible { display: block; }
+
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: #0a0806; }
+  ::-webkit-scrollbar-thumb { background: #2a2010; border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--gold); }
+
+  .current-challenge-display {
+    background: #0d0b08;
+    border: 1px solid #2a2010;
+    border-left: 3px solid var(--gold);
+    padding: 1rem;
+    margin-bottom: 1rem;
+  }
+
+  .ccd-num { font-family: 'Share Tech Mono', monospace; font-size: 0.65rem; color: var(--gold); margin-bottom: 0.3rem; }
+  .ccd-title { font-family: 'Special Elite', cursive; font-size: 1.1rem; color: var(--cream); margin-bottom: 0.4rem; }
+  .ccd-desc { font-size: 0.85rem; color: #8a7a60; line-height: 1.5; }
+
+  @media (max-width: 900px) {
+    main { grid-template-columns: 1fr; }
+    aside { max-height: none; position: static; }
+    .acc-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="scanlines"></div>
+
+<header>
+  <div class="logo">DB DETECTIVE<span>INTERACTIVE SQL MYSTERIES</span></div>
+  <div class="case-badge">CASE #001 — ACTIVE</div>
+  <div class="header-progress">
+    <div class="clue-counter">CLUES: <span id="clue-count">0</span>/8</div>
+    <div class="suspect-count">SUSPECTS: <span id="suspect-count">12</span></div>
+  </div>
+</header>
+
+<main>
+  <aside>
+    <div class="section-title">Case File</div>
+    <div class="case-file">
+      <strong style="color:var(--cream)">Victim:</strong> Marco Vitelli, 54<br>
+      Fashion Designer, "House of Vitelli"<br><br>
+      <strong style="color:var(--cream)">Found:</strong> Room 309, Hotel Grandeur<br>
+      Time of death: ~11:45 PM<br><br>
+      <strong style="color:var(--cream)">Event:</strong> Meet Gala 2024<br>
+      Suspects: All hotel guests<br>
+      Status: <span style="color:var(--red)">OPEN</span>
+    </div>
+
+    <div class="section-title">Witness Statements</div>
+    <div class="witnesses-panel">
+      <div class="witness-card" onclick="selectWitness(this, 1)">
+        <div class="witness-name">WITNESS #1 — Anonymous Guest</div>
+        <div class="witness-quote">"The killer was a 5'4" female with blonde hair and a black jacket."</div>
+      </div>
+      <div class="witness-card" onclick="selectWitness(this, 2)">
+        <div class="witness-name">WITNESS #2 — Hotel Staff</div>
+        <div class="witness-quote">"It was a short male with a black jacket — I'm certain of it."</div>
+      </div>
+      <div class="witness-card" onclick="selectWitness(this, 3)">
+        <div class="witness-name">WITNESS #3 — Gala Attendee</div>
+        <div class="witness-quote">"A short woman — she was carrying a gym bag. I saw her near the third floor."</div>
+      </div>
+    </div>
+
+    <div class="section-title">DB Schema</div>
+    <div class="schema-block">
+
+      <div class="table-schema">
+        <div class="table-name">TABLE: guests</div>
+        <div class="col-line"><span class="col-name">guest_id</span> <span class="col-type">INT PK</span></div>
+        <div class="col-line"><span class="col-name">name</span> <span class="col-type">VARCHAR</span></div>
+        <div class="col-line"><span class="col-name">gender</span> <span class="col-type">VARCHAR</span> <span class="col-note">-- M/F/NB</span></div>
+        <div class="col-line"><span class="col-name">height_cm</span> <span class="col-type">INT</span></div>
+        <div class="col-line"><span class="col-name">hair_color</span> <span class="col-type">VARCHAR</span></div>
+        <div class="col-line"><span class="col-name">room_id</span> <span class="col-type">INT FK</span></div>
+        <div class="col-line"><span class="col-name">liked_victim</span> <span class="col-type">BOOLEAN</span></div>
+        <div class="col-line"><span class="col-name">role</span> <span class="col-type">VARCHAR</span> <span class="col-note">-- model/designer/etc</span></div>
+      </div>
+
+      <div class="table-schema">
+        <div class="table-name">TABLE: rooms</div>
+        <div class="col-line"><span class="col-name">room_id</span> <span class="col-type">INT PK</span></div>
+        <div class="col-line"><span class="col-name">room_number</span> <span class="col-type">VARCHAR</span></div>
+        <div class="col-line"><span class="col-name">floor</span> <span class="col-type">INT</span></div>
+        <div class="col-line"><span class="col-name">type</span> <span class="col-type">VARCHAR</span> <span class="col-note">-- standard/suite/gym/dining/gala</span></div>
+        <div class="col-line"><span class="col-name">is_occupied</span> <span class="col-type">BOOLEAN</span></div>
+      </div>
+
+      <div class="table-schema">
+        <div class="table-name">TABLE: clothing</div>
+        <div class="col-line"><span class="col-name">clothing_id</span> <span class="col-type">INT PK</span></div>
+        <div class="col-line"><span class="col-name">guest_id</span> <span class="col-type">INT FK</span></div>
+        <div class="col-line"><span class="col-name">item</span> <span class="col-type">VARCHAR</span> <span class="col-note">-- jacket/dress/etc</span></div>
+        <div class="col-line"><span class="col-name">color</span> <span class="col-type">VARCHAR</span></div>
+      </div>
+
+      <div class="table-schema">
+        <div class="table-name">TABLE: belongings</div>
+        <div class="col-line"><span class="col-name">item_id</span> <span class="col-type">INT PK</span></div>
+        <div class="col-line"><span class="col-name">guest_id</span> <span class="col-type">INT FK</span></div>
+        <div class="col-line"><span class="col-name">item_name</span> <span class="col-type">VARCHAR</span></div>
+        <div class="col-line"><span class="col-name">found_location</span> <span class="col-type">VARCHAR</span></div>
+      </div>
+
+      <div class="table-schema">
+        <div class="table-name">TABLE: access_logs</div>
+        <div class="col-line"><span class="col-name">log_id</span> <span class="col-type">INT PK</span></div>
+        <div class="col-line"><span class="col-name">guest_id</span> <span class="col-type">INT FK</span></div>
+        <div class="col-line"><span class="col-name">room_id</span> <span class="col-type">INT FK</span></div>
+        <div class="col-line"><span class="col-name">accessed_at</span> <span class="col-type">TIMESTAMP</span></div>
+        <div class="col-line"><span class="col-name">action</span> <span class="col-type">VARCHAR</span> <span class="col-note">-- enter/exit</span></div>
+      </div>
+
+      <div class="table-schema">
+        <div class="table-name">TABLE: relationships</div>
+        <div class="col-line"><span class="col-name">rel_id</span> <span class="col-type">INT PK</span></div>
+        <div class="col-line"><span class="col-name">guest_id</span> <span class="col-type">INT FK</span></div>
+        <div class="col-line"><span class="col-name">related_to</span> <span class="col-type">INT FK</span> <span class="col-note">-- guest_id</span></div>
+        <div class="col-line"><span class="col-name">relationship</span> <span class="col-type">VARCHAR</span> <span class="col-note">-- rival/friend/etc</span></div>
+      </div>
+    </div>
+
+    <div class="section-title">Evidence Board</div>
+    <div class="clue-board" id="clue-board">
+      <div style="font-family:'Share Tech Mono',monospace;font-size:0.65rem;color:#3a3020">No clues yet. Run queries to find evidence.</div>
+    </div>
+
+    <div style="margin-top:1rem;">
+      <div style="font-family:'Share Tech Mono',monospace;font-size:0.65rem;color:#5a4a30;margin-bottom:4px">INVESTIGATION PROGRESS</div>
+      <div class="progress-bar-wrap"><div class="progress-bar" id="progress-bar" style="width:0%"></div></div>
+    </div>
+  </aside>
+
+  <div class="workspace">
+    <div class="briefing-panel">
+      <div class="briefing-title">The Gala Murder</div>
+      <div class="briefing-subtitle">▶ CASE #001 — HOTEL GRANDEUR, FLOOR 3</div>
+      <div class="briefing-text">
+        Fashion icon <strong>Marco Vitelli</strong> was found dead in his suite at <strong>Hotel Grandeur</strong> during the prestigious <strong>Meet Gala 2024</strong>. Three witnesses saw the killer — but their descriptions contradict each other. Use <strong>SQL queries</strong> to interrogate the database, cross-reference witness accounts, and narrow down the suspect list.
+        <br><br>
+        The hotel has <strong>6 floors</strong>: 4 with guest rooms (10 rooms each), 1 amenities floor (gym, spa), and 1 gala floor. Nearly every room is occupied by models, designers, and industry elites — many with motive.
+      </div>
+
+      <div style="margin-top:1.5rem;">
+        <div style="font-family:'Share Tech Mono',monospace;font-size:0.65rem;color:var(--gold);margin-bottom:0.5rem;">HOTEL GRANDEUR — FLOOR MAP</div>
+        <div class="hotel-map">
+          <div class="hotel-floor">
+            <div class="floor-label">FLOOR 6<br>GALA</div>
+            <div class="floor-rooms">
+              <div class="room special">GALA</div>
+              <div class="room special">BAR</div>
+              <div class="room special">VIP</div>
+            </div>
+          </div>
+          <div class="hotel-floor">
+            <div class="floor-label">FLOOR 5<br>AMENITIES</div>
+            <div class="floor-rooms">
+              <div class="room special">GYM</div>
+              <div class="room special">SPA</div>
+              <div class="room special">POOL</div>
+              <div class="room special">DINING</div>
+            </div>
+          </div>
+          <div class="hotel-floor">
+            <div class="floor-label">FLOOR 3–4<br>GUEST</div>
+            <div class="floor-rooms">
+              <div class="room victim">309</div>
+              <div class="room occupied">301</div>
+              <div class="room occupied">302</div>
+              <div class="room occupied">303</div>
+              <div class="room occupied">304</div>
+              <div class="room occupied">305</div>
+              <div class="room occupied">306</div>
+              <div class="room occupied">307</div>
+              <div class="room occupied">308</div>
+              <div class="room occupied">310</div>
+            </div>
+          </div>
+          <div class="hotel-floor">
+            <div class="floor-label">FLOOR 1–2<br>GUEST</div>
+            <div class="floor-rooms">
+              <div class="room occupied">101</div>
+              <div class="room occupied">102</div>
+              <div class="room occupied">103</div>
+              <div class="room occupied">104</div>
+              <div class="room occupied">105</div>
+              <div class="room occupied">106</div>
+              <div class="room occupied">107</div>
+              <div class="room occupied">108</div>
+              <div class="room empty">109</div>
+              <div class="room occupied">110</div>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;gap:1rem;margin-top:0.5rem;font-family:'Share Tech Mono',monospace;font-size:0.6rem;">
+          <span style="color:var(--red)">■ VICTIM</span>
+          <span style="color:#4a6040">■ OCCUPIED</span>
+          <span style="color:var(--gold)">■ SPECIAL</span>
+          <span style="color:#2a2a20">■ VACANT</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="tab-bar">
+      <div class="tab active" onclick="switchTab('challenges')">CHALLENGES</div>
+      <div class="tab" onclick="switchTab('freequery')">FREE QUERY</div>
+      <div class="tab" onclick="switchTab('accusation')">MAKE ACCUSATION</div>
+    </div>
+
+    <div class="tab-content active" id="tab-challenges">
+      <div id="challenge-terminal-wrap" style="display:none;margin-bottom:1.5rem;">
+        <div class="current-challenge-display" id="ccd"></div>
+        <div class="terminal-panel">
+          <div class="terminal-header">
+            <div class="term-dot r"></div>
+            <div class="term-dot y"></div>
+            <div class="term-dot g"></div>
+            <div class="terminal-title">SQL INVESTIGATOR — CHALLENGE MODE</div>
+            <button class="hint-btn" onclick="showHint('challenge')">[ HINT ]</button>
+          </div>
+          <div class="output-area" id="challenge-output">
+            <div class="output-line system">-- Challenge terminal initialized. Write your query below.</div>
+          </div>
+          <div class="challenge-hint" id="challenge-hint"></div>
+          <div class="input-area">
+            <div class="prompt-symbol">▶</div>
+            <textarea class="sql-input" id="challenge-input" placeholder="SELECT ... FROM ... WHERE ..." rows="3"></textarea>
+            <button class="run-btn" onclick="runChallengeQuery()">RUN [F5]</button>
+          </div>
+        </div>
+        <button style="margin-top:0.75rem;background:transparent;border:1px solid #2a2010;color:#5a4a30;font-family:'Share Tech Mono',monospace;font-size:0.65rem;padding:6px 16px;cursor:pointer;" onclick="backToChallenges()">← BACK TO CHALLENGES</button>
+      </div>
+
+      <div id="challenges-grid" class="challenges-panel"></div>
+    </div>
+
+    <div class="tab-content" id="tab-freequery">
+      <div class="notice">Free query mode — explore the entire database. No restrictions. Uncover what the challenges don't cover.</div>
+      <div class="terminal-panel">
+        <div class="terminal-header">
+          <div class="term-dot r"></div>
+          <div class="term-dot y"></div>
+          <div class="term-dot g"></div>
+          <div class="terminal-title">SQL INVESTIGATOR — FREE QUERY MODE</div>
+          <button class="hint-btn" onclick="showHint('free')">[ TABLES ]</button>
+        </div>
+        <div class="output-area" id="free-output">
+          <div class="output-line system">-- Connected to: hotel_grandeur_db</div>
+          <div class="output-line system">-- Type your SQL query and press RUN or F5</div>
+          <div class="output-line system">-- Tables: guests, rooms, clothing, belongings, access_logs, relationships</div>
+          <div class="output-line system">--</div>
+        </div>
+        <div class="input-area">
+          <div class="prompt-symbol">▶</div>
+          <textarea class="sql-input" id="free-input" placeholder="SELECT * FROM guests LIMIT 10;" rows="3"></textarea>
+          <button class="run-btn" onclick="runFreeQuery()">RUN [F5]</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="tab-content" id="tab-accusation">
+      <div class="accusation-panel">
+        <div class="acc-title">▶ MAKE YOUR ACCUSATION</div>
+        <p style="font-size:0.85rem;color:#8a5555;margin-bottom:1.5rem;font-family:'Share Tech Mono',monospace;font-size:0.7rem;">WARNING: You only get ONE chance. Gather all evidence before accusing.</p>
+        <div class="acc-grid">
+          <div class="acc-field">
+            <label>SUSPECT NAME</label>
+            <select id="acc-name">
+              <option value="">-- SELECT SUSPECT --</option>
+              <option>Aria Fontaine</option>
+              <option>Bella Rousseau</option>
+              <option>Cleo Drake</option>
+              <option>Diana Mercer</option>
+              <option>Elena Russo</option>
+              <option>Faye Holloway</option>
+              <option>George Ashton</option>
+              <option>Hana Yamoto</option>
+              <option>Iris Caldwell</option>
+              <option>Jade Sinclair</option>
+              <option>Karl Müller</option>
+              <option>Lyra Chen</option>
+            </select>
+          </div>
+          <div class="acc-field">
+            <label>MOTIVE</label>
+            <select id="acc-motive">
+              <option value="">-- SELECT MOTIVE --</option>
+              <option>Professional rivalry</option>
+              <option>Rejected design contract</option>
+              <option>Personal vendetta</option>
+              <option>Financial dispute</option>
+              <option>Jealousy</option>
+              <option>Blackmail</option>
+            </select>
+          </div>
+          <div class="acc-field">
+            <label>KEY EVIDENCE</label>
+            <input type="text" id="acc-evidence" placeholder="e.g. black jacket + gym bag" />
+          </div>
+        </div>
+        <button class="accuse-btn" id="accuse-btn" onclick="makeAccusation()">MAKE ACCUSATION</button>
+        <div id="acc-hint" style="margin-top:1rem;font-family:'Share Tech Mono',monospace;font-size:0.7rem;color:#5a3030;display:none;">You need at least 5 clues before making an accusation.</div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<div class="verdict-overlay" id="verdict">
+  <div class="verdict-box" id="verdict-box">
+    <div class="verdict-title" id="verdict-title"></div>
+    <div class="verdict-text" id="verdict-text"></div>
+    <button class="verdict-btn" onclick="closeVerdict()">CLOSE CASE FILE</button>
+  </div>
+</div>
+
+<script>
+const DB = {
+  guests: [
+    {guest_id:1,name:"Aria Fontaine",gender:"F",height_cm:163,hair_color:"blonde",room_id:1,liked_victim:false,role:"designer"},
+    {guest_id:2,name:"Bella Rousseau",gender:"F",height_cm:171,hair_color:"brunette",room_id:2,liked_victim:true,role:"model"},
+    {guest_id:3,name:"Cleo Drake",gender:"F",height_cm:158,hair_color:"blonde",room_id:3,liked_victim:false,role:"model"},
+    {guest_id:4,name:"Diana Mercer",gender:"F",height_cm:176,hair_color:"red",room_id:4,liked_victim:true,role:"stylist"},
+    {guest_id:5,name:"Elena Russo",gender:"F",height_cm:162,hair_color:"black",room_id:5,liked_victim:false,role:"model"},
+    {guest_id:6,name:"Faye Holloway",gender:"F",height_cm:160,hair_color:"blonde",room_id:6,liked_victim:false,role:"designer"},
+    {guest_id:7,name:"George Ashton",gender:"M",height_cm:168,hair_color:"brown",room_id:7,liked_victim:true,role:"photographer"},
+    {guest_id:8,name:"Hana Yamoto",gender:"F",height_cm:155,hair_color:"black",room_id:8,liked_victim:true,role:"model"},
+    {guest_id:9,name:"Iris Caldwell",gender:"F",height_cm:169,hair_color:"blonde",room_id:9,liked_victim:true,role:"editor"},
+    {guest_id:10,name:"Jade Sinclair",gender:"NB",height_cm:172,hair_color:"silver",room_id:10,liked_victim:false,role:"model"},
+    {guest_id:11,name:"Karl Müller",gender:"M",height_cm:161,hair_color:"brown",room_id:11,liked_victim:false,role:"designer"},
+    {guest_id:12,name:"Lyra Chen",gender:"F",height_cm:157,hair_color:"blonde",room_id:12,liked_victim:false,role:"designer"},
+  ],
+  rooms: [
+    {room_id:1,room_number:"301",floor:3,type:"standard",is_occupied:true},
+    {room_id:2,room_number:"302",floor:3,type:"standard",is_occupied:true},
+    {room_id:3,room_number:"303",floor:3,type:"standard",is_occupied:true},
+    {room_id:4,room_number:"304",floor:3,type:"standard",is_occupied:true},
+    {room_id:5,room_number:"305",floor:3,type:"standard",is_occupied:true},
+    {room_id:6,room_number:"306",floor:3,type:"standard",is_occupied:true},
+    {room_id:7,room_number:"307",floor:3,type:"standard",is_occupied:true},
+    {room_id:8,room_number:"308",floor:3,type:"standard",is_occupied:true},
+    {room_id:9,room_number:"309",floor:3,type:"suite",is_occupied:true},
+    {room_id:10,room_number:"310",floor:3,type:"standard",is_occupied:true},
+    {room_id:11,room_number:"201",floor:2,type:"standard",is_occupied:true},
+    {room_id:12,room_number:"202",floor:2,type:"standard",is_occupied:true},
+    {room_id:13,room_number:"GYM",floor:5,type:"gym",is_occupied:false},
+    {room_id:14,room_number:"DINING",floor:5,type:"dining",is_occupied:false},
+    {room_id:15,room_number:"GALA",floor:6,type:"gala",is_occupied:false},
+    {room_id:16,room_number:"101",floor:1,type:"standard",is_occupied:false},
+  ],
+  clothing: [
+    {clothing_id:1,guest_id:1,item:"jacket",color:"navy"},
+    {clothing_id:2,guest_id:1,item:"dress",color:"red"},
+    {clothing_id:3,guest_id:3,item:"jacket",color:"black"},
+    {clothing_id:4,guest_id:3,item:"pants",color:"black"},
+    {clothing_id:5,guest_id:5,item:"gown",color:"emerald"},
+    {clothing_id:6,guest_id:6,item:"jacket",color:"black"},
+    {clothing_id:7,guest_id:6,item:"blouse",color:"white"},
+    {clothing_id:8,guest_id:7,item:"jacket",color:"black"},
+    {clothing_id:9,guest_id:7,item:"trousers",color:"gray"},
+    {clothing_id:10,guest_id:11,item:"jacket",color:"black"},
+    {clothing_id:11,guest_id:11,item:"shirt",color:"white"},
+    {clothing_id:12,guest_id:12,item:"jacket",color:"black"},
+    {clothing_id:13,guest_id:12,item:"skirt",color:"black"},
+    {clothing_id:14,guest_id:2,item:"gown",color:"silver"},
+    {clothing_id:15,guest_id:8,item:"dress",color:"gold"},
+    {clothing_id:16,guest_id:9,item:"blazer",color:"cream"},
+    {clothing_id:17,guest_id:4,item:"coat",color:"burgundy"},
+  ],
+  belongings: [
+    {item_id:1,guest_id:12,item_name:"gym bag",found_location:"floor_3_corridor"},
+    {item_id:2,guest_id:3,item_name:"keycard",found_location:"room_309_entrance"},
+    {item_id:3,guest_id:6,item_name:"phone",found_location:"gym"},
+    {item_id:4,guest_id:7,item_name:"camera",found_location:"gala_floor"},
+    {item_id:5,guest_id:12,item_name:"gym gloves",found_location:"gym"},
+    {item_id:6,guest_id:1,item_name:"notebook",found_location:"room_301"},
+    {item_id:7,guest_id:11,item_name:"briefcase",found_location:"room_201"},
+    {item_id:8,guest_id:12,item_name:"room_key",found_location:"floor_3_corridor"},
+  ],
+  access_logs: [
+    {log_id:1,guest_id:12,room_id:9,accessed_at:"2024-09-15 23:32:00",action:"enter"},
+    {log_id:2,guest_id:12,room_id:9,accessed_at:"2024-09-15 23:47:00",action:"exit"},
+    {log_id:3,guest_id:3,room_id:13,accessed_at:"2024-09-15 22:10:00",action:"enter"},
+    {log_id:4,guest_id:3,room_id:13,accessed_at:"2024-09-15 23:00:00",action:"exit"},
+    {log_id:5,guest_id:6,room_id:13,accessed_at:"2024-09-15 21:00:00",action:"enter"},
+    {log_id:6,guest_id:6,room_id:13,accessed_at:"2024-09-15 22:30:00",action:"exit"},
+    {log_id:7,guest_id:7,room_id:15,accessed_at:"2024-09-15 20:00:00",action:"enter"},
+    {log_id:8,guest_id:7,room_id:15,accessed_at:"2024-09-16 00:30:00",action:"exit"},
+    {log_id:9,guest_id:1,room_id:9,accessed_at:"2024-09-15 20:15:00",action:"enter"},
+    {log_id:10,guest_id:1,room_id:9,accessed_at:"2024-09-15 20:45:00",action:"exit"},
+    {log_id:11,guest_id:11,room_id:9,accessed_at:"2024-09-15 19:00:00",action:"enter"},
+    {log_id:12,guest_id:11,room_id:9,accessed_at:"2024-09-15 19:30:00",action:"exit"},
+    {log_id:13,guest_id:12,room_id:13,accessed_at:"2024-09-15 18:00:00",action:"enter"},
+    {log_id:14,guest_id:12,room_id:13,accessed_at:"2024-09-15 19:30:00",action:"exit"},
+    {log_id:15,guest_id:5,room_id:15,accessed_at:"2024-09-15 20:00:00",action:"enter"},
+    {log_id:16,guest_id:5,room_id:15,accessed_at:"2024-09-16 01:00:00",action:"exit"},
+  ],
+  relationships: [
+    {rel_id:1,guest_id:1,related_to:9,relationship:"rival"},
+    {rel_id:2,guest_id:12,related_to:9,relationship:"rival"},
+    {rel_id:3,guest_id:6,related_to:9,relationship:"rival"},
+    {rel_id:4,guest_id:11,related_to:9,relationship:"rival"},
+    {rel_id:5,guest_id:3,related_to:9,relationship:"former_employee"},
+    {rel_id:6,guest_id:2,related_to:9,relationship:"friend"},
+    {rel_id:7,guest_id:7,related_to:9,relationship:"collaborator"},
+    {rel_id:8,guest_id:4,related_to:9,relationship:"friend"},
+    {rel_id:9,guest_id:12,related_to:9,relationship:"rival"},
+    {rel_id:10,guest_id:8,related_to:9,relationship:"friend"},
+  ]
+};
+
+const KILLER_ID = 12;
+const KILLER_NAME = "Lyra Chen";
+
+const challenges = [
+  {
+    id: 1,
+    num: "QUERY #001",
+    title: "Guest List",
+    desc: "Retrieve all guests staying on Floor 3, the same floor as the victim. Start with the basics.",
+    difficulty: "easy",
+    tags: ["SELECT", "JOIN", "WHERE"],
+    hint: "JOIN guests with rooms ON room_id. Filter WHERE rooms.floor = 3",
+    validate: (rows) => rows.length === 10 && rows.every(r => r.floor == 3 || r.room_number?.startsWith('3')),
+    clue: "10 guests on Floor 3 — all potential suspects.",
+    expectedSQL: "SELECT g.*, r.room_number FROM guests g JOIN rooms r ON g.room_id = r.room_id WHERE r.floor = 3"
+  },
+  {
+    id: 2,
+    num: "QUERY #002",
+    title: "Short Suspects",
+    desc: "Witnesses describe the killer as 'short'. Filter for guests under 165cm — cross-reference all three statements.",
+    difficulty: "easy",
+    tags: ["WHERE", "COMPARISON"],
+    hint: "SELECT * FROM guests WHERE height_cm < 165",
+    validate: (rows) => rows.length >= 4 && rows.every(r => r.height_cm < 165),
+    clue: "Suspects under 165cm: Cleo, Hana, Karl, Lyra.",
+    expectedSQL: "SELECT * FROM guests WHERE height_cm < 165"
+  },
+  {
+    id: 3,
+    num: "QUERY #003",
+    title: "Black Jacket Evidence",
+    desc: "All three witnesses mention a black jacket or dark clothing. Find all guests wearing a black jacket.",
+    difficulty: "easy",
+    tags: ["JOIN", "WHERE", "AND"],
+    hint: "JOIN guests and clothing. Filter WHERE clothing.item = 'jacket' AND clothing.color = 'black'",
+    validate: (rows) => rows.some(r => r.name === "Lyra Chen"),
+    clue: "Guests with black jackets: Cleo Drake, Faye Holloway, George Ashton, Karl Müller, Lyra Chen.",
+    expectedSQL: "SELECT g.name, c.item, c.color FROM guests g JOIN clothing c ON g.guest_id = c.guest_id WHERE c.item = 'jacket' AND c.color = 'black'"
+  },
+  {
+    id: 4,
+    num: "QUERY #004",
+    title: "Gym Bag Trail",
+    desc: "Witness 3 saw a gym bag near the third floor. Find who owns a gym bag and where it was found.",
+    difficulty: "medium",
+    tags: ["JOIN", "WHERE", "LIKE"],
+    hint: "JOIN guests and belongings. Filter WHERE belongings.item_name = 'gym bag'",
+    validate: (rows) => rows.some(r => r.name === "Lyra Chen" || r.item_name === "gym bag"),
+    clue: "Gym bag found in Floor 3 corridor — belongs to Lyra Chen.",
+    expectedSQL: "SELECT g.name, b.item_name, b.found_location FROM guests g JOIN belongings b ON g.guest_id = b.guest_id WHERE b.item_name = 'gym bag'"
+  },
+  {
+    id: 5,
+    num: "QUERY #005",
+    title: "Room 309 Access Logs",
+    desc: "Who entered Room 309 (the crime scene) last night? Check the access_logs table. Time of death was 11:45 PM.",
+    difficulty: "medium",
+    tags: ["JOIN", "WHERE", "TIMESTAMP"],
+    hint: "JOIN access_logs with rooms. WHERE rooms.room_number = '309' — order by accessed_at DESC",
+    validate: (rows) => rows.some(r => r.name === "Lyra Chen" || r.guest_id == 12),
+    clue: "Lyra Chen entered Room 309 at 11:32 PM — and exited at 11:47 PM. Right around time of death.",
+    expectedSQL: "SELECT g.name, al.accessed_at, al.action FROM access_logs al JOIN guests g ON al.guest_id = g.guest_id JOIN rooms r ON al.room_id = r.room_id WHERE r.room_number = '309' ORDER BY al.accessed_at DESC"
+  },
+  {
+    id: 6,
+    num: "QUERY #006",
+    title: "Motive Check",
+    desc: "Cross-reference who disliked the victim AND was on the same floor. Motive + opportunity = suspect.",
+    difficulty: "medium",
+    tags: ["JOIN", "WHERE", "AND", "BOOLEAN"],
+    hint: "JOIN guests and rooms. WHERE liked_victim = false AND rooms.floor = 3",
+    validate: (rows) => rows.some(r => r.name === "Lyra Chen"),
+    clue: "Floor 3 guests who disliked victim: Aria Fontaine, Cleo Drake, Faye Holloway, Lyra Chen.",
+    expectedSQL: "SELECT g.name, r.floor, g.liked_victim FROM guests g JOIN rooms r ON g.room_id = r.room_id WHERE g.liked_victim = false AND r.floor = 3"
+  },
+  {
+    id: 7,
+    num: "QUERY #007",
+    title: "Rival Relationships",
+    desc: "Use the relationships table. Who had a rivalry with the victim (guest_id 9 = Marco Vitelli)?",
+    difficulty: "hard",
+    tags: ["JOIN", "WHERE", "MULTI-TABLE"],
+    hint: "JOIN relationships with guests. WHERE related_to = 9 AND relationship = 'rival'",
+    validate: (rows) => rows.some(r => r.name === "Lyra Chen"),
+    clue: "Rivals of Marco Vitelli include: Aria Fontaine, Faye Holloway, Karl Müller, Lyra Chen.",
+    expectedSQL: "SELECT g.name, r.relationship FROM relationships r JOIN guests g ON r.guest_id = g.guest_id WHERE r.related_to = 9 AND r.relationship = 'rival'"
+  },
+  {
+    id: 8,
+    num: "QUERY #008",
+    title: "The Final Filter",
+    desc: "Combine ALL witness criteria: short female with blonde hair, black jacket, gym bag on floor 3. One query to rule them all.",
+    difficulty: "hard",
+    tags: ["JOIN", "WHERE", "AND", "GROUP BY", "SUBQUERY"],
+    hint: "JOIN guests + rooms + clothing + belongings. Filter: gender=F, height<165, hair_color=blonde, floor=3, clothing item=jacket+black, belongings item=gym bag",
+    validate: (rows) => rows.length === 1 && rows[0].name === "Lyra Chen",
+    clue: "MATCH FOUND: Lyra Chen — Room 202, Floor 2 — blonde, 157cm, female, black jacket, gym bag on Floor 3. PRIME SUSPECT.",
+    expectedSQL: `SELECT DISTINCT g.name, g.height_cm, g.hair_color, g.gender
+FROM guests g
+JOIN rooms r ON g.room_id = r.room_id
+JOIN clothing c ON g.guest_id = c.guest_id
+JOIN belongings b ON g.guest_id = b.guest_id
+WHERE g.gender = 'F'
+  AND g.height_cm < 165
+  AND g.hair_color = 'blonde'
+  AND c.item = 'jacket' AND c.color = 'black'
+  AND b.item_name = 'gym bag'`
+  }
+];
+
+let cluesFound = new Set();
+let solvedChallenges = new Set();
+let currentChallenge = null;
+let accusationMade = false;
+
+function renderChallenges() {
+  const grid = document.getElementById('challenges-grid');
+  grid.innerHTML = '';
+  challenges.forEach(ch => {
+    const solved = solvedChallenges.has(ch.id);
+    const card = document.createElement('div');
+    card.className = `challenge-card${solved ? ' solved' : ''}`;
+    card.id = `ch-card-${ch.id}`;
+    card.innerHTML = `
+      ${solved ? '<div class="solved-badge">✓ SOLVED</div>' : ''}
+      <div class="challenge-number">${ch.num}</div>
+      <div class="challenge-title">${ch.title}</div>
+      <div class="challenge-desc">${ch.desc}</div>
+      <div class="challenge-tags">
+        <span class="tag ${ch.difficulty}">${ch.difficulty.toUpperCase()}</span>
+        ${ch.tags.map(t => `<span class="tag">${t}</span>`).join('')}
+      </div>
+    `;
+    card.onclick = () => openChallenge(ch);
+    grid.appendChild(card);
+  });
+}
+
+function openChallenge(ch) {
+  currentChallenge = ch;
+  document.getElementById('challenges-grid').style.display = 'none';
+  document.getElementById('challenge-terminal-wrap').style.display = 'block';
+  const ccd = document.getElementById('ccd');
+  ccd.innerHTML = `<div class="ccd-num">${ch.num} — ${ch.difficulty.toUpperCase()}</div><div class="ccd-title">${ch.title}</div><div class="ccd-desc">${ch.desc}</div>`;
+  const out = document.getElementById('challenge-output');
+  out.innerHTML = `
+    <div class="output-line system">-- Challenge: ${ch.title}</div>
+    <div class="output-line system">-- Write a query to solve this challenge. Type HINT for a nudge.</div>
+    <div class="output-line system">--</div>
+  `;
+  document.getElementById('challenge-input').value = '';
+  document.getElementById('challenge-hint').classList.remove('visible');
+  document.getElementById('challenge-hint').textContent = '';
+}
+
+function backToChallenges() {
+  currentChallenge = null;
+  document.getElementById('challenges-grid').style.display = 'grid';
+  document.getElementById('challenge-terminal-wrap').style.display = 'none';
+}
+
+function showHint(mode) {
+  if (mode === 'challenge' && currentChallenge) {
+    const hint = document.getElementById('challenge-hint');
+    hint.textContent = '-- HINT: ' + currentChallenge.hint;
+    hint.classList.add('visible');
+  } else if (mode === 'free') {
+    appendOutput('free-output', 'info', '-- Tables: guests | rooms | clothing | belongings | access_logs | relationships');
+    appendOutput('free-output', 'info', '-- Try: SELECT * FROM guests LIMIT 5;');
+    appendOutput('free-output', 'info', '-- Or: SELECT * FROM access_logs WHERE guest_id = 12;');
+  }
+}
+
+function appendOutput(id, type, text) {
+  const out = document.getElementById(id);
+  const line = document.createElement('div');
+  line.className = `output-line ${type}`;
+  line.textContent = text;
+  out.appendChild(line);
+  out.scrollTop = out.scrollHeight;
+}
+
+function appendTable(id, rows) {
+  if (!rows || rows.length === 0) return;
+  const out = document.getElementById(id);
+  const wrap = document.createElement('div');
+  wrap.className = 'result-table-wrap';
+  const cols = Object.keys(rows[0]);
+  let html = '<table class="result-table"><thead><tr>';
+  cols.forEach(c => html += `<th>${c}</th>`);
+  html += '</tr></thead><tbody>';
+  rows.forEach((row, i) => {
+    const highlight = row.name === KILLER_NAME ? ' class="highlight-row"' : '';
+    html += `<tr${highlight}>`;
+    cols.forEach(c => html += `<td>${row[c] === null ? 'NULL' : row[c] === true ? 'true' : row[c] === false ? 'false' : row[c]}</td>`);
+    html += '</tr>';
+  });
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+  out.appendChild(wrap);
+  const count = document.createElement('div');
+  count.className = 'row-count';
+  count.textContent = `-- ${rows.length} row(s) returned`;
+  out.appendChild(count);
+  out.scrollTop = out.scrollHeight;
+}
+
+function parseAndRunSQL(sql) {
+  sql = sql.trim().replace(/;$/, '');
+  const upper = sql.toUpperCase();
+
+  if (!upper.startsWith('SELECT')) {
+    return { error: "Only SELECT queries are permitted in investigation mode." };
+  }
+
+  const tableMap = {
+    'guests': DB.guests,
+    'rooms': DB.rooms,
+    'clothing': DB.clothing,
+    'belongings': DB.belongings,
+    'access_logs': DB.access_logs,
+    'relationships': DB.relationships
+  };
+
+  try {
+    let result = [];
+    let baseTable = null;
+    let baseAlias = null;
+
+    const fromMatch = sql.match(/FROM\s+(\w+)(?:\s+(?:AS\s+)?(\w+))?/i);
+    if (!fromMatch) return { error: "Syntax error: missing FROM clause." };
+
+    baseTable = fromMatch[1].toLowerCase();
+    baseAlias = fromMatch[2] || baseTable;
+
+    if (!tableMap[baseTable]) return { error: `Unknown table: ${baseTable}` };
+
+    result = tableMap[baseTable].map(row => {
+      const obj = {};
+      Object.keys(row).forEach(k => obj[`${baseAlias}.${k}`] = row[k]);
+      obj[`__src`] = baseTable;
+      return obj;
+    });
+
+    const joinMatches = [...sql.matchAll(/JOIN\s+(\w+)(?:\s+(?:AS\s+)?(\w+))?\s+ON\s+([^\s]+)\s*=\s*([^\s]+)/gi)];
+    joinMatches.forEach(jm => {
+      const jTable = jm[1].toLowerCase();
+      const jAlias = jm[2] || jTable;
+      const lhs = jm[3].toLowerCase();
+      const rhs = jm[4].toLowerCase();
+      if (!tableMap[jTable]) throw new Error(`Unknown table in JOIN: ${jTable}`);
+      const newResult = [];
+      result.forEach(row => {
+        tableMap[jTable].forEach(jRow => {
+          const jObj = {};
+          Object.keys(jRow).forEach(k => jObj[`${jAlias}.${k}`] = jRow[k]);
+          const combined = { ...row, ...jObj };
+          const lv = resolveVal(combined, lhs);
+          const rv = resolveVal(combined, rhs);
+          if (lv == rv) newResult.push(combined);
+        });
+      });
+      result = newResult;
+    });
+
+    const whereMatch = sql.match(/WHERE\s+(.+?)(?:\s+(?:GROUP BY|ORDER BY|LIMIT|HAVING|$))/is);
+    if (whereMatch) {
+      const conditions = whereMatch[1].trim();
+      result = result.filter(row => evaluateWhere(row, conditions));
+    }
+
+    const orderMatch = sql.match(/ORDER BY\s+([^\s,]+)\s*(ASC|DESC)?/i);
+    if (orderMatch) {
+      const col = orderMatch[1].toLowerCase();
+      const dir = (orderMatch[2] || 'ASC').toUpperCase();
+      result.sort((a, b) => {
+        const av = resolveVal(a, col), bv = resolveVal(b, col);
+        return dir === 'ASC' ? (av > bv ? 1 : -1) : (av < bv ? 1 : -1);
+      });
+    }
+
+    const limitMatch = sql.match(/LIMIT\s+(\d+)/i);
+    if (limitMatch) result = result.slice(0, parseInt(limitMatch[1]));
+
+    const selectClause = sql.match(/SELECT\s+(.*?)\s+FROM/is)?.[1] || '*';
+    if (selectClause.includes('DISTINCT')) {
+      const seen = new Set();
+      result = result.filter(row => {
+        const key = JSON.stringify(row);
+        if (seen.has(key)) return false;
+        seen.add(key); return true;
+      });
+    }
+
+    result = result.map(row => {
+      if (selectClause.trim() === '*') {
+        const clean = {};
+        Object.keys(row).forEach(k => { if (!k.startsWith('__')) clean[k.includes('.') ? k.split('.')[1] : k] = row[k]; });
+        return clean;
+      }
+      const cols = selectClause.replace(/DISTINCT\s+/i, '').split(',').map(c => c.trim());
+      const clean = {};
+      cols.forEach(col => {
+        const alias = col.match(/AS\s+(\w+)/i)?.[1];
+        const rawCol = col.replace(/AS\s+\w+/i, '').trim();
+        if (rawCol === '*') {
+          Object.keys(row).forEach(k => { if (!k.startsWith('__')) clean[k.includes('.') ? k.split('.')[1] : k] = row[k]; });
+        } else {
+          const key = alias || (rawCol.includes('.') ? rawCol.split('.')[1] : rawCol);
+          clean[key] = resolveVal(row, rawCol.toLowerCase());
+        }
+      });
+      return clean;
+    });
+
+    const dedupResult = [];
+    const seen = new Set();
+    result.forEach(r => {
+      const k = JSON.stringify(r);
+      if (!seen.has(k)) { seen.add(k); dedupResult.push(r); }
+    });
+
+    return { rows: dedupResult };
+  } catch (e) {
+    return { error: e.message };
+  }
+}
+
+function resolveVal(row, expr) {
+  expr = expr.trim().toLowerCase().replace(/['"]/g, '');
+  if (row.hasOwnProperty(expr)) return row[expr];
+  const keys = Object.keys(row);
+  const match = keys.find(k => k.toLowerCase() === expr || k.toLowerCase().endsWith('.' + expr));
+  return match ? row[match] : expr;
+}
+
+function evaluateWhere(row, conditions) {
+  try {
+    conditions = conditions.replace(/\bAND\b/gi, '&&').replace(/\bOR\b/gi, '||').replace(/\bNOT\b/gi, '!');
+    conditions = conditions.replace(/(\w+\.\w+|\w+)\s*(=|!=|<>|<=|>=|<|>)\s*('[^']*'|\d+(?:\.\d+)?|true|false|null)/gi, (match, col, op, val) => {
+      const colVal = resolveVal(row, col.toLowerCase());
+      let cmpVal = val.startsWith("'") ? val.slice(1, -1) : val === 'true' ? true : val === 'false' ? false : val === 'null' ? null : Number(val);
+      const l = colVal === null ? null : typeof colVal === 'boolean' ? colVal : typeof colVal === 'number' ? colVal : String(colVal).toLowerCase();
+      const r2 = typeof cmpVal === 'string' ? cmpVal.toLowerCase() : cmpVal;
+      if (op === '=' || op === '==') return l == r2 ? 'true' : 'false';
+      if (op === '!=' || op === '<>') return l != r2 ? 'true' : 'false';
+      if (op === '<') return l < r2 ? 'true' : 'false';
+      if (op === '>') return l > r2 ? 'true' : 'false';
+      if (op === '<=') return l <= r2 ? 'true' : 'false';
+      if (op === '>=') return l >= r2 ? 'true' : 'false';
+      return 'false';
+    });
+    conditions = conditions.replace(/(\w+\.\w+|\w+)\s+LIKE\s+'([^']*)'/gi, (match, col, pattern) => {
+      const colVal = String(resolveVal(row, col.toLowerCase()) || '').toLowerCase();
+      const regex = new RegExp('^' + pattern.toLowerCase().replace(/%/g, '.*').replace(/_/g, '.') + '$');
+      return regex.test(colVal) ? 'true' : 'false';
+    });
+    conditions = conditions.replace(/(\w+\.\w+|\w+)\s+IS\s+NULL/gi, (m, col) => resolveVal(row, col.toLowerCase()) == null ? 'true' : 'false');
+    conditions = conditions.replace(/(\w+\.\w+|\w+)\s+IS\s+NOT\s+NULL/gi, (m, col) => resolveVal(row, col.toLowerCase()) != null ? 'true' : 'false');
+    const result = Function('"use strict"; return (' + conditions + ')')();
+    return !!result;
+  } catch (e) { return false; }
+}
+
+function runChallengeQuery() {
+  if (!currentChallenge) return;
+  const input = document.getElementById('challenge-input');
+  const sql = input.value.trim();
+  if (!sql) return;
+  const out = document.getElementById('challenge-output');
+  appendOutput('challenge-output', 'query', '▶ ' + sql);
+  const result = parseAndRunSQL(sql);
+  if (result.error) {
+    appendOutput('challenge-output', 'error', '✗ ERROR: ' + result.error);
+    return;
+  }
+  appendTable('challenge-output', result.rows);
+  const ch = currentChallenge;
+  if (ch.validate(result.rows)) {
+    if (!solvedChallenges.has(ch.id)) {
+      solvedChallenges.add(ch.id);
+      cluesFound.add(ch.clue);
+      updateProgress();
+      appendOutput('challenge-output', 'success', '✓ CHALLENGE SOLVED — CLUE UNLOCKED');
+      appendOutput('challenge-output', 'hint', '⚑ EVIDENCE: ' + ch.clue);
+      addClueToBoard(ch.clue);
+      renderChallenges();
+      setTimeout(() => backToChallenges(), 3000);
+    } else {
+      appendOutput('challenge-output', 'system', '-- Already solved. Try free query mode to explore further.');
+    }
+  } else {
+    appendOutput('challenge-output', 'system', '-- Query ran but didn\'t match expected results. Refine your approach.');
+    if (result.rows.length === 0) appendOutput('challenge-output', 'system', '-- Tip: Check your JOIN condition and WHERE filters.');
+  }
+}
+
+function runFreeQuery() {
+  const input = document.getElementById('free-input');
+  const sql = input.value.trim();
+  if (!sql) return;
+  appendOutput('free-output', 'query', '▶ ' + sql);
+  const result = parseAndRunSQL(sql);
+  if (result.error) { appendOutput('free-output', 'error', '✗ ERROR: ' + result.error); return; }
+  appendTable('free-output', result.rows);
+  if (result.rows.some(r => r.name === KILLER_NAME)) {
+    appendOutput('free-output', 'hint', '⚑ Note: Interesting results — check the Challenges tab to lock in evidence.');
+  }
+}
+
+function addClueToBoard(clue) {
+  const board = document.getElementById('clue-board');
+  if (board.querySelector('[data-clue]') === null && board.querySelector('div').style) {
+    board.innerHTML = '';
+  }
+  const item = document.createElement('div');
+  item.className = 'clue-item';
+  item.setAttribute('data-clue', clue);
+  item.textContent = '⚑ ' + clue.slice(0, 80) + (clue.length > 80 ? '…' : '');
+  board.appendChild(item);
+}
+
+function updateProgress() {
+  const count = cluesFound.size;
+  document.getElementById('clue-count').textContent = count;
+  document.getElementById('suspect-count').textContent = Math.max(1, 12 - Math.floor(count * 1.2));
+  const pct = (count / 8) * 100;
+  document.getElementById('progress-bar').style.width = pct + '%';
+}
+
+function selectWitness(el, num) {
+  document.querySelectorAll('.witness-card').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  const msgs = {
+    1: "Witness 1 says: female, 5'4\" (~163cm), blonde hair, black jacket.",
+    2: "Witness 2 says: short male, black jacket. Contradicts witness 1 on gender.",
+    3: "Witness 3 says: short female, carrying a gym bag. Seen near Floor 3."
+  };
+  appendOutput('free-output', 'info', '-- ' + msgs[num]);
+  switchTab('freequery');
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  document.querySelector(`[onclick="switchTab('${name}')"]`).classList.add('active');
+  document.getElementById('tab-' + name).classList.add('active');
+}
+
+function makeAccusation() {
+  if (accusationMade) return;
+  const name = document.getElementById('acc-name').value;
+  const motive = document.getElementById('acc-motive').value;
+  const evidence = document.getElementById('acc-evidence').value;
+
+  if (!name || !motive) {
+    document.getElementById('acc-hint').style.display = 'block';
+    document.getElementById('acc-hint').textContent = 'Please select a suspect and motive before accusing.';
+    return;
+  }
+
+  if (cluesFound.size < 3) {
+    document.getElementById('acc-hint').style.display = 'block';
+    document.getElementById('acc-hint').textContent = `Not enough evidence. Find at least 3 clues first (currently: ${cluesFound.size}).`;
+    return;
+  }
+
+  accusationMade = true;
+  document.getElementById('accuse-btn').disabled = true;
+  const correct = name === KILLER_NAME;
+  const verdict = document.getElementById('verdict');
+  const box = document.getElementById('verdict-box');
+  const title = document.getElementById('verdict-title');
+  const text = document.getElementById('verdict-text');
+
+  box.className = 'verdict-box ' + (correct ? 'correct' : 'wrong');
+  if (correct) {
+    title.textContent = 'CASE CLOSED';
+    text.innerHTML = `Correct, Detective.<br><br><strong style="color:#aaffaa">Lyra Chen</strong> — fashion designer, rival of Marco Vitelli — was found guilty.<br><br>Evidence confirmed: She is a short (157cm) blonde female who wore a black jacket, owned a gym bag found in the Floor 3 corridor, accessed Room 309 at 11:32 PM (time of death: 11:45 PM), and had a documented rivalry with the victim.<br><br>Witness 2 was mistaken about gender — Lyra was wearing an androgynous outfit. The other two witnesses were accurate.<br><br><em style="color:#7a9a7a">Motive: Vitelli had stolen her design portfolio and taken credit publicly at the gala.</em>`;
+  } else {
+    title.textContent = 'WRONG ACCUSATION';
+    text.innerHTML = `<strong style="color:#ff8888">${name}</strong> was not the killer.<br><br>Your accusation was based on incomplete evidence. The real killer is still at large.<br><br>Return to the investigation and use more SQL queries to narrow down the true suspect. Look at access_logs, cross-reference witness statements, and use the final challenge query.<br><br><em style="color:#7a5050">Tip: Who accessed Room 309 at the exact time of death?</em>`;
+  }
+  verdict.classList.add('show');
+}
+
+function closeVerdict() {
+  document.getElementById('verdict').classList.remove('show');
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'F5') {
+    e.preventDefault();
+    const activeTab = document.querySelector('.tab-content.active');
+    if (activeTab.id === 'tab-challenges') runChallengeQuery();
+    else if (activeTab.id === 'tab-freequery') runFreeQuery();
+  }
+});
+
+document.getElementById('clue-board').innerHTML = '<div style="font-family:\'Share Tech Mono\',monospace;font-size:0.65rem;color:#3a3020">No clues yet. Solve challenges to unlock evidence.</div>';
+renderChallenges();
+</script>
+</body>
+</html>
