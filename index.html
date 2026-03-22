@@ -22,12 +22,13 @@
 html{scroll-behavior:smooth}
 body{background:var(--black);color:var(--cream);font-family:var(--body);font-size:18px;line-height:1.7;overflow-x:hidden}
 body::before{content:'';position:fixed;inset:0;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");pointer-events:none;z-index:9990;opacity:0.5}
-nav{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;padding:1.25rem 3rem;z-index:100;background:linear-gradient(to bottom,rgba(9,8,6,0.98),transparent)}
-.nav-logo{font-family:'Special Elite',cursive;font-size:1.5rem;color:var(--gold);letter-spacing:2px;text-decoration:none;white-space:nowrap;line-height:1}
-.nav-logo span{color:var(--cream);font-size:0.78rem;display:block;letter-spacing:4px;margin-top:-2px;font-family:var(--mono)}
-.nav-links{display:flex;gap:2rem;list-style:none}
+nav{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;gap:1.5rem;padding:1rem 2rem;z-index:100;background:rgba(9,8,6,0.98);border-bottom:1px solid var(--coal)}
+.nav-logo{font-family:'Special Elite',cursive;font-size:1.25rem;color:var(--gold);letter-spacing:2px;text-decoration:none;white-space:nowrap;line-height:1;flex-shrink:0}
+.nav-logo span{color:var(--cream);font-size:0.7rem;display:block;letter-spacing:3px;margin-top:-1px;font-family:var(--mono)}
+.nav-links{display:none;gap:2rem;list-style:none}
 .nav-links a{font-family:var(--mono);font-size:0.68rem;color:var(--muted);text-decoration:none;letter-spacing:2px;transition:color 0.2s}
 .nav-links a:hover,.nav-links a:focus{color:var(--gold)}
+@media(min-width:1100px){.nav-links{display:flex}}
 .nav-cta{font-family:var(--mono);font-size:0.68rem;color:var(--gold);border:1px solid var(--goldd);padding:7px 18px;text-decoration:none;letter-spacing:2px;transition:all 0.2s}
 .nav-cta:hover,.nav-cta:focus{background:var(--gold);color:var(--black)}
 .nav-play{font-family:var(--mono);font-size:0.68rem;color:var(--green);border:1px solid rgba(0,255,136,0.3);padding:7px 18px;text-decoration:none;letter-spacing:2px;transition:all 0.2s}
@@ -215,10 +216,6 @@ footer{border-top:1px solid var(--coal);padding:2.5rem 3rem;display:flex;align-i
     <a href="#waitlist" class="nav-cta">JOIN WAITLIST</a>
   </div>
 </nav>
-    <a href="#waitlist" class="nav-cta">JOIN WAITLIST</a>
-  </div>
-  </div>
-</nav>
 
 <main id="main-content">
 <section class="hero" aria-labelledby="hero-title">
@@ -234,7 +231,7 @@ footer{border-top:1px solid var(--coal);padding:2.5rem 3rem;display:flex;align-i
     A <strong>murder mystery game</strong> where the weapon is SQL.<br>
     Write real queries. Interrogate a live database. Catch the killer.
   </p>
-  <div class="hero-form-wrap">
+  <div class="hero-form-wrap" id="hero-form-wrap">
     <div class="form-row" id="hero-form-row">
       <label for="hero-email" class="sr-only">Your email address</label>
       <input type="email" class="form-input" id="hero-email" placeholder="your@email.com" autocomplete="email" aria-describedby="hero-form-err" aria-required="true" />
@@ -450,7 +447,7 @@ footer{border-top:1px solid var(--coal);padding:2.5rem 3rem;display:flex;align-i
     <p class="cta-eyebrow">THE CASE IS OPEN</p>
     <h2 class="cta-title" id="cta-title">Are you ready<br>to investigate?</h2>
     <p class="cta-sub">Play Case #001 free — no account needed. Join the waitlist to be first when Case #002 unlocks, and to vote on what we build next.</p>
-    <div class="cta-form-wrap">
+    <div class="cta-form-wrap" id="cta-form-wrap">
       <div class="form-row" id="cta-form-row" style="max-width:420px;width:100%">
         <label for="cta-email" class="sr-only">Your email address</label>
         <input type="email" class="form-input" id="cta-email" placeholder="detective@precinct.com" autocomplete="email" aria-describedby="cta-form-err" aria-required="true" />
@@ -556,12 +553,12 @@ let _c2pct = 0, _c3pct = 0;
 function renderCounts(n) {
   if (n === undefined) n = getCachedCount();
 
+  // Only show real Supabase count in the waitlist stat, not seeded local number
   const statEl = document.getElementById('stat-waitlist');
   if (statEl) statEl.textContent = n.toLocaleString();
 
   const stripEl = document.getElementById('strip-signups');
   if (stripEl) stripEl.textContent = n.toLocaleString();
-
   const solvedEl = document.getElementById('strip-solved');
   if (solvedEl) solvedEl.textContent = Math.floor(n * 0.4).toLocaleString();
 
@@ -573,11 +570,16 @@ function renderCounts(n) {
   if (c2bar) c2bar.style.width = c2pct + '%';
   if (c3bar) c3bar.style.width = c3pct + '%';
 
-  const c2wrap = document.getElementById('c2-bar-wrap');
-  const c2count = document.getElementById('c2-count');
+  // Hide threshold marker when bar is empty — looks broken otherwise
+  document.querySelectorAll('.cu-threshold').forEach(el => {
+    el.style.display = (n === 0) ? 'none' : 'block';
+  });
+
+  const c2wrap   = document.getElementById('c2-bar-wrap');
+  const c2count  = document.getElementById('c2-count');
   const c2status = document.getElementById('c2-status');
-  if (c2wrap) c2wrap.setAttribute('aria-valuenow', c2pct);
-  if (c2count) c2count.textContent = n >= CASE2_GOAL ? 'Unlocked!' : `${n.toLocaleString()} / ${CASE2_GOAL.toLocaleString()} detectives needed`;
+  if (c2wrap)   c2wrap.setAttribute('aria-valuenow', c2pct);
+  if (c2count)  c2count.textContent  = n >= CASE2_GOAL ? 'Unlocked!' : `${n.toLocaleString()} / ${CASE2_GOAL.toLocaleString()} detectives needed`;
   if (c2status) { c2status.textContent = n >= CASE2_GOAL ? '● UNLOCKED' : 'LOCKED'; c2status.className = 'cu-status ' + (n >= CASE2_GOAL ? 'unlocked' : 'locked'); }
 
   const c3count = document.getElementById('c3-count');
@@ -655,10 +657,15 @@ async function signup(form) {
 function restoreForms() {
   if (!loadState().signedUp) return;
   ['hero', 'cta'].forEach(form => {
-    const row = document.getElementById(form === 'hero' ? 'hero-form-row' : 'cta-form-row');
+    const row  = document.getElementById(form === 'hero' ? 'hero-form-row' : 'cta-form-row');
+    const err  = document.getElementById(form === 'hero' ? 'hero-form-err' : 'cta-form-err');
     const succ = document.getElementById(form === 'hero' ? 'hero-success' : 'cta-success');
-    if (row) row.style.display = 'none';
+    const wrap = document.getElementById(form === 'hero' ? 'hero-form-wrap' : 'cta-form-wrap');
+    if (row)  row.style.display  = 'none';
+    if (err)  err.style.display  = 'none';
     if (succ) succ.style.display = 'block';
+    // Ensure the wrap itself is visible (animation starts at opacity:0)
+    if (wrap) { wrap.style.opacity = '1'; wrap.style.transform = 'none'; }
   });
 }
 
@@ -689,9 +696,9 @@ if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
 
 // ── BOOT ───────────────────────────────────────────────────────────────
 restoreForms();
-renderCounts();
-// Animate bars after a short delay so CSS transition is visible
-setTimeout(() => fetchAndCacheCount().then(n => renderCounts(n)), 300);
+renderCounts();  // fills bars with cached value immediately
+// Fetch real count from Supabase, then update everything
+fetchAndCacheCount().then(n => renderCounts(n));
 </script>
 </body>
 </html>
