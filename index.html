@@ -6,7 +6,7 @@
 <title>DB Detective — Solve Murders with SQL</title>
 <meta name="description" content="A mystery game for developers. Write real SQL queries to interrogate a live database and catch a killer.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,400&family=Share+Tech+Mono&family=Cormorant+Garamond:ital,wght@0,300;0,400;1,400&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Special+Elite&family=Playfair+Display:ital,wght@0,700;0,900;1,400&family=Share+Tech+Mono&family=Cormorant+Garamond:ital,wght@0,300;0,400;1,400&display=swap" rel="stylesheet">
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 :root{
@@ -23,13 +23,15 @@ html{scroll-behavior:smooth}
 body{background:var(--black);color:var(--cream);font-family:var(--body);font-size:18px;line-height:1.7;overflow-x:hidden}
 body::before{content:'';position:fixed;inset:0;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");pointer-events:none;z-index:9990;opacity:0.5}
 nav{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;padding:1.25rem 3rem;z-index:100;background:linear-gradient(to bottom,rgba(9,8,6,0.98),transparent)}
-.nav-logo{font-family:var(--mono);font-size:0.82rem;color:var(--gold);letter-spacing:3px;text-decoration:none}
-.nav-logo span{color:var(--muted)}
+.nav-logo{font-family:'Special Elite',cursive;font-size:1.5rem;color:var(--gold);letter-spacing:2px;text-decoration:none;white-space:nowrap;line-height:1}
+.nav-logo span{color:var(--cream);font-size:0.78rem;display:block;letter-spacing:4px;margin-top:-2px;font-family:var(--mono)}
 .nav-links{display:flex;gap:2rem;list-style:none}
 .nav-links a{font-family:var(--mono);font-size:0.68rem;color:var(--muted);text-decoration:none;letter-spacing:2px;transition:color 0.2s}
 .nav-links a:hover,.nav-links a:focus{color:var(--gold)}
 .nav-cta{font-family:var(--mono);font-size:0.68rem;color:var(--gold);border:1px solid var(--goldd);padding:7px 18px;text-decoration:none;letter-spacing:2px;transition:all 0.2s}
 .nav-cta:hover,.nav-cta:focus{background:var(--gold);color:var(--black)}
+.nav-play{font-family:var(--mono);font-size:0.68rem;color:var(--green);border:1px solid rgba(0,255,136,0.3);padding:7px 18px;text-decoration:none;letter-spacing:2px;transition:all 0.2s}
+.nav-play:hover,.nav-play:focus{background:rgba(0,255,136,0.08);border-color:rgba(0,255,136,0.6)}
 .hero{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:8rem 2rem 5rem;position:relative;overflow:hidden}
 .hero-bg{position:absolute;inset:0;background:radial-gradient(ellipse 60% 50% at 50% 100%,rgba(140,28,28,0.1),transparent),radial-gradient(ellipse 80% 60% at 50% 40%,rgba(200,144,42,0.03),transparent)}
 .hero-grid{position:absolute;inset:0;background-image:linear-gradient(rgba(200,144,42,0.035) 1px,transparent 1px),linear-gradient(90deg,rgba(200,144,42,0.035) 1px,transparent 1px);background-size:55px 55px;mask-image:radial-gradient(ellipse 80% 70% at 50% 50%,black 20%,transparent 80%);animation:gridDrift 18s linear infinite}
@@ -72,7 +74,8 @@ nav{position:fixed;top:0;left:0;right:0;display:flex;align-items:center;justify-
 .cu-status{font-family:var(--mono);font-size:0.58rem;letter-spacing:2px}
 .cu-status.locked{color:var(--muted)}.cu-status.unlocked{color:var(--green)}.cu-status.active{color:var(--gold)}
 .cu-bar-wrap{background:#0a0806;height:5px;border:1px solid #1a1a0a;position:relative}
-.cu-bar{height:100%;background:linear-gradient(to right,var(--goldd),var(--gold));transition:width 1.2s cubic-bezier(0.4,0,0.2,1)}
+.cu-bar{height:100%;background:linear-gradient(to right,var(--goldd),var(--gold));transition:width 1.4s cubic-bezier(0.4,0,0.2,1);width:0%!important}
+.demand-section.bars-ready .cu-bar{width:var(--bar-pct)!important}
 .cu-threshold{position:absolute;top:-2px;height:9px;width:1px;background:var(--redb)}
 .cu-count{font-family:var(--mono);font-size:0.58rem;color:var(--muted);margin-top:0.35rem;letter-spacing:1px}
 .divider{display:flex;align-items:center;gap:1.75rem;padding:0 3rem;margin:3rem 0}
@@ -197,13 +200,24 @@ footer{border-top:1px solid var(--coal);padding:2.5rem 3rem;display:flex;align-i
 <a href="#main-content" class="sr-only">Skip to main content</a>
 
 <nav role="navigation" aria-label="Main navigation">
-  <a href="#" class="nav-logo" aria-label="DB Detective home">DB<span>//</span>DETECTIVE</a>
+  <a href="#" class="nav-logo" aria-label="DB Detective home">DB DETECTIVE<span>INTERACTIVE SQL MYSTERIES</span></a>
   <ul class="nav-links" role="list">
     <li><a href="#how-it-works">HOW IT WORKS</a></li>
     <li><a href="#case-001">THE CASE</a></li>
     <li><a href="#skills">SQL SKILLS</a></li>
   </ul>
-  <a href="#waitlist" class="nav-cta">JOIN WAITLIST</a>
+  <div style="display:flex;gap:0.75rem;align-items:center">
+    <a href="https://github.com/Ayush9791" target="_blank" rel="noopener" style="font-family:var(--mono);font-size:0.68rem;color:var(--muted);border:1px solid var(--coal);padding:7px 18px;text-decoration:none;letter-spacing:2px;transition:all 0.2s;display:flex;align-items:center;gap:0.5rem" onmouseover="this.style.color='var(--cream)';this.style.borderColor='var(--goldd)'" onmouseout="this.style.color='var(--muted)';this.style.borderColor='var(--coal)'">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/></svg>
+      GITHUB
+    </a>
+    <a href="case1.html" style="font-family:var(--mono);font-size:0.68rem;color:var(--green);border:1px solid rgba(0,255,136,0.3);padding:7px 18px;text-decoration:none;letter-spacing:2px;transition:all 0.2s" onmouseover="this.style.background='rgba(0,255,136,0.08)'" onmouseout="this.style.background='transparent'">▶ PLAY NOW</a>
+    <a href="#waitlist" class="nav-cta">JOIN WAITLIST</a>
+  </div>
+</nav>
+    <a href="#waitlist" class="nav-cta">JOIN WAITLIST</a>
+  </div>
+  </div>
 </nav>
 
 <main id="main-content">
@@ -229,6 +243,10 @@ footer{border-top:1px solid var(--coal);padding:2.5rem 3rem;display:flex;align-i
     <p class="form-error" id="hero-form-err" role="alert" aria-live="polite"></p>
     <div class="form-success" id="hero-success" role="status" aria-live="polite">✓ YOU'RE IN — CASE FILES INCOMING</div>
     <p class="form-note">No spam. Early access + case files for waitlist members.</p>
+    <div style="margin-top:1.25rem;display:flex;align-items:center;gap:1rem">
+      <a href="case1.html" style="font-family:var(--mono);font-size:0.75rem;color:var(--green);border:1px solid rgba(0,255,136,0.35);padding:11px 24px;text-decoration:none;letter-spacing:2px;transition:all 0.2s;background:rgba(0,255,136,0.04)" onmouseover="this.style.background='rgba(0,255,136,0.1)'" onmouseout="this.style.background='rgba(0,255,136,0.04)'">▶ PLAY CASE #001 FREE</a>
+      <span style="font-family:var(--mono);font-size:0.58rem;color:var(--muted);letter-spacing:1px">No signup needed</span>
+    </div>
   </div>
   <div class="hero-stats" aria-label="Game statistics">
     <div class="stat"><span class="stat-num" id="stat-waitlist" aria-live="polite">—</span><span class="stat-lbl">ON WAITLIST</span></div>
@@ -452,18 +470,17 @@ footer{border-top:1px solid var(--coal);padding:2.5rem 3rem;display:flex;align-i
 </main>
 
 <footer role="contentinfo">
-  <div class="footer-logo">DB DETECTIVE</div>
+  <div class="footer-logo">DB DETECTIVE<span style="color:var(--muted);font-size:0.6rem;display:block;letter-spacing:4px;margin-top:-2px;font-family:var(--mono)">INTERACTIVE SQL MYSTERIES</span></div>
   <p class="footer-copy">© 2026 DB Detective. Built for developers who learn by doing.</p>
-  <nav class="footer-links" aria-label="Footer navigation">
-    <a href="#">Privacy</a>
-    <a href="#">Terms</a>
-    <a href="mailto:hello@dbdetective.io">Contact</a>
-  </nav>
+  <a href="https://github.com/Ayush9791" target="_blank" rel="noopener" style="font-family:var(--mono);font-size:0.62rem;color:var(--muted);text-decoration:none;letter-spacing:2px;display:flex;align-items:center;gap:0.5rem;transition:color 0.2s" onmouseover="this.style.color='var(--gold)'" onmouseout="this.style.color='var(--muted)'">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z"/></svg>
+    AYUSH9791
+  </a>
 </footer>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script>
+<script data-cfasync="false" src="/cdn-cgi/scripts/5c5dd728/cloudflare-static/email-decode.min.js"></script><script>
 // ── SUPABASE CONFIG ────────────────────────────────────────────────────────
 const SUPABASE_URL = 'https://qqbvkfndtbrwogxwklvk.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFxYnZrZm5kdGJyd29neHdrbHZrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQxNzI3NzYsImV4cCI6MjA4OTc0ODc3Nn0.p1EaeaH8IN44E7UJyfomt1qJvwZUYGfBJlzHJ4d5Lio';
@@ -533,6 +550,9 @@ async function fetchAndCacheCount() {
 const CASE2_GOAL = 500;
 const CASE3_GOAL = 1500;
 
+// Store computed percentages so the IntersectionObserver can apply them
+let _c2pct = 0, _c3pct = 0;
+
 function renderCounts(n) {
   if (n === undefined) n = getCachedCount();
 
@@ -546,19 +566,21 @@ function renderCounts(n) {
   if (solvedEl) solvedEl.textContent = Math.floor(n * 0.4).toLocaleString();
 
   const c2pct = Math.min(100, Math.round((n / CASE2_GOAL) * 100));
+  const c3pct = Math.min(100, Math.round((n / CASE3_GOAL) * 100));
+
   const c2bar = document.getElementById('c2-bar');
+  const c3bar = document.getElementById('c3-bar');
+  if (c2bar) c2bar.style.width = c2pct + '%';
+  if (c3bar) c3bar.style.width = c3pct + '%';
+
   const c2wrap = document.getElementById('c2-bar-wrap');
   const c2count = document.getElementById('c2-count');
   const c2status = document.getElementById('c2-status');
-  if (c2bar) c2bar.style.width = c2pct + '%';
   if (c2wrap) c2wrap.setAttribute('aria-valuenow', c2pct);
   if (c2count) c2count.textContent = n >= CASE2_GOAL ? 'Unlocked!' : `${n.toLocaleString()} / ${CASE2_GOAL.toLocaleString()} detectives needed`;
   if (c2status) { c2status.textContent = n >= CASE2_GOAL ? '● UNLOCKED' : 'LOCKED'; c2status.className = 'cu-status ' + (n >= CASE2_GOAL ? 'unlocked' : 'locked'); }
 
-  const c3pct = Math.min(100, Math.round((n / CASE3_GOAL) * 100));
-  const c3bar = document.getElementById('c3-bar');
   const c3count = document.getElementById('c3-count');
-  if (c3bar) c3bar.style.width = c3pct + '%';
   if (c3count) c3count.textContent = n >= CASE3_GOAL ? 'Unlocked!' : `${n.toLocaleString()} / ${CASE3_GOAL.toLocaleString()} detectives needed`;
 }
 
@@ -665,10 +687,11 @@ if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
   document.querySelector('.hero-grid').style.animation = 'none';
 }
 
-// ── BOOT ───────────────────────────────────────────────────────────────────
-renderCounts();
+// ── BOOT ───────────────────────────────────────────────────────────────
 restoreForms();
-fetchAndCacheCount().then(n => renderCounts(n));
+renderCounts();
+// Animate bars after a short delay so CSS transition is visible
+setTimeout(() => fetchAndCacheCount().then(n => renderCounts(n)), 300);
 </script>
 </body>
 </html>
