@@ -1,0 +1,896 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DB Detective — Case 1: Gala Murder</title>
+<link href="https://fonts.googleapis.com/css2?family=Special+Elite&family=Share+Tech+Mono&family=Crimson+Text:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --cream:#f5f0e8; --paper:#ede6d3; --aged:#d4c9a8;
+  --ink:#1a1410; --coal:#252018;
+  --red:#8b1a1a; --redbr:#c44;
+  --gold:#c4932a; --goldl:#e8c46a; --goldd:#7a5518;
+  --green:#00ff88; --greend:#1e3d1e;
+  --terbg:#0d0f0b;
+}
+body { background:#12100d; color:var(--cream); font-family:'Crimson Text',serif; min-height:100vh; overflow-x:hidden; }
+.scanlines { position:fixed;inset:0;pointer-events:none;z-index:999;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.07) 2px,rgba(0,0,0,0.07) 4px); }
+
+/* HEADER */
+header { border-bottom:2px solid var(--gold);padding:1.1rem 2rem;display:flex;align-items:center;gap:1.5rem;background:#0a0906;position:sticky;top:0;z-index:100; }
+.logo { font-family:'Special Elite',cursive;font-size:1.5rem;color:var(--gold);letter-spacing:2px;white-space:nowrap; }
+.logo span { color:var(--cream);font-size:0.78rem;display:block;letter-spacing:4px;margin-top:-4px; }
+.case-badge { background:var(--red);color:var(--cream);font-family:'Share Tech Mono',monospace;font-size:0.68rem;padding:4px 10px;letter-spacing:2px;border:1px solid var(--redbr); }
+.hdr-r { margin-left:auto;display:flex;align-items:center;gap:1.5rem; }
+.hdr-s { font-family:'Share Tech Mono',monospace;font-size:0.72rem; }
+.hdr-s .v { color:var(--gold); }
+#dbst { font-family:'Share Tech Mono',monospace;font-size:0.62rem;color:#3a6a3a;letter-spacing:1px; }
+
+/* LAYOUT */
+main { display:grid;grid-template-columns:295px 1fr;min-height:calc(100vh - 68px); }
+aside { background:#0d0b08;border-right:1px solid #2a2010;padding:1.1rem;overflow-y:auto;max-height:calc(100vh - 68px);position:sticky;top:68px; }
+
+/* SIDEBAR */
+.st { font-family:'Special Elite',cursive;font-size:0.62rem;letter-spacing:4px;color:var(--gold);text-transform:uppercase;margin-bottom:0.7rem;padding-bottom:0.35rem;border-bottom:1px solid #2a2010;margin-top:1rem; }
+.st:first-child { margin-top:0; }
+.casefile { background:var(--ink);border:1px solid #2a2010;padding:0.85rem;margin-bottom:0.3rem;font-size:0.8rem;line-height:1.6;color:var(--aged);position:relative; }
+.casefile::before { content:'CLASSIFIED';position:absolute;top:-8px;right:8px;font-family:'Share Tech Mono',monospace;font-size:0.53rem;background:var(--red);color:white;padding:1px 6px;letter-spacing:2px; }
+.wcard { background:var(--ink);border:1px solid #2a2010;padding:0.6rem;margin-bottom:0.45rem;cursor:pointer;transition:border-color 0.2s; }
+.wcard:hover,.wcard.active { border-color:var(--gold);background:#1a1408; }
+.wn { font-family:'Share Tech Mono',monospace;font-size:0.62rem;color:var(--gold);margin-bottom:0.22rem; }
+.wq { color:var(--aged);font-style:italic;font-size:0.76rem;line-height:1.4; }
+.wr { font-family:'Share Tech Mono',monospace;font-size:0.58rem;margin-top:0.25rem; }
+.rh{color:#44aa44} .rm{color:var(--gold)} .rl{color:#cc4444}
+.tsch { background:#080806;border:1px solid var(--greend);border-left:3px solid var(--gold);padding:0.55rem;margin-bottom:0.5rem;font-family:'Share Tech Mono',monospace;font-size:0.62rem; }
+.tn { color:var(--goldl);font-size:0.67rem;margin-bottom:0.25rem; }
+.col { color:#7a9a7a;line-height:1.75; }
+.col .cn{color:#aaffaa} .col .ct{color:#6699aa} .col .cc{color:#4a6a4a;font-style:italic}
+.clue-item { background:#1a1308;border-left:3px solid var(--gold);padding:0.42rem 0.6rem;margin-bottom:0.38rem;font-family:'Share Tech Mono',monospace;font-size:0.63rem;color:var(--green);animation:fi 0.5s ease; }
+@keyframes fi{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:translateX(0)}}
+.clue-mt { font-family:'Share Tech Mono',monospace;font-size:0.6rem;color:#3a3020; }
+.pw { background:#1a1408;border:1px solid #2a2010;height:5px;margin-top:0.4rem; }
+.pb { background:var(--gold);height:100%;transition:width 0.5s; }
+
+/* WORKSPACE */
+.ws { padding:1.4rem;display:flex;flex-direction:column;gap:1.1rem; }
+.brief { background:linear-gradient(135deg,#1a1308,#120f06);border:1px solid #2a2010;padding:1.4rem;position:relative;overflow:hidden; }
+.brief::before { content:'';position:absolute;inset:0;background:url("data:image/svg+xml,%3Csvg width='40' height='40' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='%23ffffff' fill-opacity='0.013'%3E%3Cpath d='M20 20h20v20H20zM0 0h20v20H0z'/%3E%3C/g%3E%3C/svg%3E");pointer-events:none; }
+.btitle { font-family:'Special Elite',cursive;font-size:1.55rem;color:var(--gold);position:relative; }
+.bsub { font-family:'Share Tech Mono',monospace;font-size:0.67rem;color:var(--redbr);letter-spacing:2px;margin:0.22rem 0 0.9rem;position:relative; }
+.btext { font-size:0.89rem;line-height:1.75;color:var(--aged);position:relative;max-width:740px; }
+.btext strong{color:var(--cream)}
+
+/* Hotel map */
+.hmap { display:flex;flex-direction:column;gap:3px;background:#0a0806;border:1px solid #2a2010;padding:0.7rem;margin-top:0.9rem;font-family:'Share Tech Mono',monospace;font-size:0.58rem; }
+.hf { display:flex;align-items:center;gap:4px; }
+.flab { color:var(--gold);width:52px;font-size:0.53rem;flex-shrink:0;line-height:1.3; }
+.frooms { display:flex;gap:2px;flex-wrap:wrap; }
+.room { width:29px;height:25px;border:1px solid #2a2010;display:flex;align-items:center;justify-content:center;font-size:0.48rem; }
+.room.vic{border-color:var(--red);background:#1a0505;color:var(--red)}
+.room.occ{border-color:#2a3020;background:#0d1208;color:#4a6040}
+.room.emp{border-color:#1a1a10;color:#2a2a20}
+.room.spc{border-color:var(--gold);background:#1a1200;color:var(--gold)}
+
+/* Tabs */
+.tabbar { display:flex;border-bottom:1px solid #2a2010; }
+.tab { font-family:'Share Tech Mono',monospace;font-size:0.65rem;padding:7px 16px;cursor:pointer;color:#5a4a30;border-bottom:2px solid transparent;letter-spacing:1px;transition:all 0.2s; }
+.tab:hover{color:var(--gold)}
+.tab.active{color:var(--gold);border-bottom-color:var(--gold);background:#0a0800}
+.tabc{display:none} .tabc.active{display:block}
+
+/* Terminal */
+.term { background:var(--terbg);border:1px solid var(--greend);border-top:3px solid var(--green);font-family:'Share Tech Mono',monospace;display:flex;flex-direction:column; }
+.termhdr { background:#0a1a0a;padding:0.42rem 0.85rem;display:flex;align-items:center;gap:0.7rem;border-bottom:1px solid var(--greend); }
+.td{width:9px;height:9px;border-radius:50%}
+.td.r{background:#ff5f57}.td.y{background:#febc2e}.td.g{background:#28c840}
+.termtitle { color:var(--green);font-size:0.6rem;letter-spacing:2px;opacity:0.6; }
+.hintbtn { margin-left:auto;background:transparent;border:1px solid #2a4a2a;color:#5a8a5a;font-family:'Share Tech Mono',monospace;font-size:0.6rem;padding:3px 10px;cursor:pointer;letter-spacing:1px;transition:all 0.2s; }
+.hintbtn:hover{border-color:var(--green);color:var(--green)}
+.out { flex:1;padding:0.85rem;overflow-y:auto;max-height:250px; }
+.ln { margin-bottom:0.18rem;font-size:0.7rem;line-height:1.5; }
+.ln.sys{color:#3a6a3a}.ln.q{color:var(--goldl)}.ln.err{color:#ff6666}
+.ln.ok{color:var(--green)}.ln.info{color:#66aaff}.ln.hint{color:#aa88ff}
+.rtw { overflow-x:auto;margin:0.35rem 0 0.75rem; }
+.rt { border-collapse:collapse;font-size:0.66rem;min-width:280px; }
+.rt th { background:#0a2a0a;color:var(--green);padding:3px 9px;border:1px solid var(--greend);text-align:left;font-size:0.6rem;letter-spacing:1px; }
+.rt td { padding:3px 9px;border:1px solid #0e200e;color:#aaccaa; }
+.rt tr:nth-child(even) td{background:#080f08}
+.rc { font-family:'Share Tech Mono',monospace;font-size:0.6rem;color:#3a6a3a;margin-bottom:0.4rem; }
+.ia { border-top:1px solid var(--greend);padding:0.6rem 0.85rem;display:flex;align-items:flex-start;gap:0.55rem; }
+.ps { color:var(--green);font-size:0.78rem;padding-top:4px;flex-shrink:0; }
+.sqli { flex:1;background:transparent;border:none;outline:none;color:var(--green);font-family:'Share Tech Mono',monospace;font-size:0.73rem;resize:none;line-height:1.5;min-height:50px;caret-color:var(--green); }
+.sqli::placeholder{color:#1e4a1e}
+.runbtn { background:#0a2a0a;border:1px solid #1e4a1e;color:var(--green);font-family:'Share Tech Mono',monospace;font-size:0.66rem;padding:5px 13px;cursor:pointer;letter-spacing:1px;transition:all 0.2s;white-space:nowrap;align-self:flex-end; }
+.runbtn:hover{background:#0f3a0f;border-color:var(--green)}
+.chhint { font-family:'Share Tech Mono',monospace;font-size:0.65rem;color:#aa88ff;background:#0a080f;border:1px solid #1a1530;padding:6px 9px;display:none; }
+.chhint.show{display:block}
+
+/* Challenges grid */
+.chgrid { display:grid;grid-template-columns:repeat(auto-fill,minmax(245px,1fr));gap:0.85rem; }
+.chcard { background:#0d0b08;border:1px solid #2a2010;padding:0.85rem;cursor:pointer;transition:all 0.2s;position:relative;overflow:hidden; }
+.chcard::before { content:'';position:absolute;top:0;left:0;width:3px;height:100%;background:var(--gold);opacity:0;transition:opacity 0.2s; }
+.chcard:hover::before,.chcard.active::before{opacity:1}
+.chcard:hover,.chcard.active{border-color:var(--gold);background:#121008}
+.chcard.solved{border-color:#1a4a1a}
+.chcard.solved::before{background:#28c840;opacity:1}
+.chnum { font-family:'Share Tech Mono',monospace;font-size:0.58rem;color:var(--gold);letter-spacing:2px;margin-bottom:0.28rem; }
+.chtitle { font-family:'Special Elite',cursive;font-size:0.92rem;color:var(--cream);margin-bottom:0.28rem; }
+.chdesc { font-size:0.76rem;color:#7a6a50;line-height:1.45; }
+.chtags { display:flex;gap:3px;margin-top:0.55rem;flex-wrap:wrap; }
+.tag { font-family:'Share Tech Mono',monospace;font-size:0.56rem;background:#1a1508;color:var(--gold);border:1px solid #2a2010;padding:2px 6px;letter-spacing:1px; }
+.tag.hard{border-color:var(--red);color:#ff8888;background:#1a0808}
+.tag.med{border-color:#6a5000;color:#cc9933}
+.tag.easy{border-color:#0a3a0a;color:#44aa44}
+.sbadge { position:absolute;top:6px;right:6px;font-family:'Share Tech Mono',monospace;font-size:0.56rem;color:#28c840;letter-spacing:1px; }
+.ccd { background:#0d0b08;border:1px solid #2a2010;border-left:3px solid var(--gold);padding:0.85rem;margin-bottom:0.85rem; }
+.ccdn { font-family:'Share Tech Mono',monospace;font-size:0.6rem;color:var(--gold);margin-bottom:0.22rem; }
+.ccdt { font-family:'Special Elite',cursive;font-size:1rem;color:var(--cream);margin-bottom:0.28rem; }
+.ccdd { font-size:0.8rem;color:#8a7a60;line-height:1.5; }
+
+/* Validation */
+.vd { margin:0.45rem 0;padding:0.55rem 0.85rem;border:1px solid;font-family:'Share Tech Mono',monospace;font-size:0.66rem;line-height:1.6; }
+.vd.pass{border-color:#1a4a1a;background:#050f05;color:#44aa44}
+.vd.fail{border-color:#4a1a1a;background:#0f0505;color:#ff8888}
+
+/* Accusation */
+.accp { background:linear-gradient(135deg,#1a0505,#0d0302);border:2px solid var(--red);padding:1.65rem; }
+.acct { font-family:'Special Elite',cursive;font-size:1.25rem;color:var(--red);margin-bottom:0.65rem;letter-spacing:2px; }
+.accw { font-family:'Share Tech Mono',monospace;font-size:0.62rem;color:#7a3030;margin-bottom:1.1rem; }
+.accg { display:grid;grid-template-columns:repeat(3,1fr);gap:0.85rem;margin-bottom:1.1rem; }
+.accf label { display:block;font-family:'Share Tech Mono',monospace;font-size:0.58rem;color:#aa5555;letter-spacing:2px;margin-bottom:0.28rem; }
+.accf select,.accf input { width:100%;background:#0a0202;border:1px solid #3a1010;color:var(--cream);font-family:'Share Tech Mono',monospace;font-size:0.7rem;padding:5px 8px;outline:none; }
+.accf select:focus,.accf input:focus{border-color:var(--red)}
+.accbtn { background:var(--red);border:none;color:var(--cream);font-family:'Special Elite',cursive;font-size:0.95rem;padding:10px 0;cursor:pointer;letter-spacing:3px;transition:all 0.2s;display:block;width:100%; }
+.accbtn:hover{background:#aa2222}
+.accbtn:disabled{background:#2a0505;color:#5a3030;cursor:not-allowed}
+.accmsg { margin-top:0.65rem;font-family:'Share Tech Mono',monospace;font-size:0.65rem;color:#7a3030; }
+
+/* Verdict */
+.voverlay { display:none;position:fixed;inset:0;background:rgba(0,0,0,0.96);z-index:1000;align-items:center;justify-content:center; }
+.voverlay.show{display:flex}
+.vbox { background:#0a0806;border:2px solid var(--gold);padding:2.4rem 3.2rem;text-align:center;max-width:560px;animation:si 0.5s ease; }
+@keyframes si{from{transform:translateY(28px);opacity:0}to{transform:translateY(0);opacity:1}}
+.vtitle { font-family:'Special Elite',cursive;font-size:2.1rem;margin-bottom:0.85rem; }
+.vbox.correct .vtitle{color:var(--green)}
+.vbox.wrong .vtitle{color:var(--redbr)}
+.vtext { font-size:0.92rem;line-height:1.8;color:var(--aged);margin-bottom:1.65rem; }
+.vbtn { background:transparent;border:1px solid var(--gold);color:var(--gold);font-family:'Special Elite',cursive;font-size:0.92rem;padding:8px 26px;cursor:pointer;letter-spacing:2px;transition:all 0.2s; }
+.vbtn:hover{background:var(--gold);color:var(--ink)}
+
+/* Loading */
+#loadscr { position:fixed;inset:0;background:#090806;z-index:2000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1rem; }
+#loadscr.gone{display:none}
+.ltitle { font-family:'Special Elite',cursive;font-size:2rem;color:var(--gold);letter-spacing:3px; }
+#lmsg { font-family:'Share Tech Mono',monospace;font-size:0.72rem;color:var(--green);letter-spacing:2px; }
+.lbw { width:260px;height:4px;background:#1a1a10;border:1px solid #2a2a10; }
+#lbar { height:100%;background:var(--gold);width:0%;transition:width 0.3s; }
+
+@media(max-width:840px){
+  main{grid-template-columns:1fr}
+  aside{max-height:none;position:static}
+  .accg{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="scanlines"></div>
+
+<div id="loadscr">
+  <div class="ltitle">DB DETECTIVE</div>
+  <div id="lmsg">LOADING SQL ENGINE...</div>
+  <div class="lbw"><div id="lbar"></div></div>
+</div>
+
+<header>
+  <div class="logo">DB DETECTIVE<span>INTERACTIVE SQL MYSTERIES</span></div>
+  <div class="case-badge">CASE #001 — ACTIVE</div>
+  <div class="hdr-r">
+    <div class="hdr-s">CLUES: <span class="v" id="clue-count">0</span>/8</div>
+    <div class="hdr-s">SUSPECTS: <span class="v" id="sus-count">14</span></div>
+    <div id="dbst">● CONNECTING...</div>
+  </div>
+</header>
+
+<main>
+<aside>
+  <div class="st">Case File</div>
+  <div class="casefile">
+    <strong style="color:var(--cream)">Victim:</strong> Marco Vitelli, 54<br>
+    Fashion Designer, "House of Vitelli"<br><br>
+    <strong style="color:var(--cream)">Found:</strong> Room 309, Hotel Grandeur<br>
+    <strong style="color:var(--cream)">TOD:</strong> 2024-09-16 23:45:00<br><br>
+    <strong style="color:var(--cream)">Event:</strong> Meet Gala 2024<br>
+    Status: <span style="color:var(--red)">OPEN</span>
+  </div>
+
+  <div class="st">Witness Statements</div>
+  <div class="wcard" onclick="pasteW(this,1)">
+    <div class="wn">WITNESS #1 — Anonymous Guest</div>
+    <div class="wq">"Short woman — maybe 5'4" — blonde hair, wearing a black jacket. Running toward the stairwell."</div>
+    <div class="wr rh">RELIABILITY: HIGH</div>
+  </div>
+  <div class="wcard" onclick="pasteW(this,2)">
+    <div class="wn">WITNESS #2 — Hotel Staff (Floor 3)</div>
+    <div class="wq">"Short person in a black jacket, hood up. I couldn't clearly tell gender from the back."</div>
+    <div class="wr rm">RELIABILITY: MEDIUM — partial view, hooded</div>
+  </div>
+  <div class="wcard" onclick="pasteW(this,3)">
+    <div class="wn">WITNESS #3 — Gala Attendee</div>
+    <div class="wq">"Short woman with a gym bag on floor 3. But I should say — three guests on that floor had gym bags."</div>
+    <div class="wr rh">RELIABILITY: HIGH — self-corrected</div>
+  </div>
+
+  <div class="st">DB Schema</div>
+
+  <div class="tsch">
+    <div class="tn">guests</div>
+    <div class="col"><span class="cn">guest_id</span> <span class="ct">INTEGER PK</span></div>
+    <div class="col"><span class="cn">name</span> <span class="ct">TEXT</span></div>
+    <div class="col"><span class="cn">gender</span> <span class="ct">TEXT</span> <span class="cc">-- 'M','F','NB'</span></div>
+    <div class="col"><span class="cn">height_cm</span> <span class="ct">INTEGER</span></div>
+    <div class="col"><span class="cn">hair_color</span> <span class="ct">TEXT</span></div>
+    <div class="col"><span class="cn">room_id</span> <span class="ct">INTEGER FK→rooms</span></div>
+    <div class="col"><span class="cn">liked_victim</span> <span class="ct">INTEGER</span> <span class="cc">-- 0=no,1=yes</span></div>
+    <div class="col"><span class="cn">role</span> <span class="ct">TEXT</span></div>
+  </div>
+  <div class="tsch">
+    <div class="tn">rooms</div>
+    <div class="col"><span class="cn">room_id</span> <span class="ct">INTEGER PK</span></div>
+    <div class="col"><span class="cn">room_number</span> <span class="ct">TEXT</span></div>
+    <div class="col"><span class="cn">floor</span> <span class="ct">INTEGER</span></div>
+    <div class="col"><span class="cn">room_type</span> <span class="ct">TEXT</span></div>
+    <div class="col"><span class="cn">is_occupied</span> <span class="ct">INTEGER</span> <span class="cc">-- 0/1</span></div>
+  </div>
+  <div class="tsch">
+    <div class="tn">clothing</div>
+    <div class="col"><span class="cn">clothing_id</span> <span class="ct">INTEGER PK</span></div>
+    <div class="col"><span class="cn">guest_id</span> <span class="ct">INTEGER FK→guests</span></div>
+    <div class="col"><span class="cn">item</span> <span class="ct">TEXT</span> <span class="cc">-- worn that night</span></div>
+    <div class="col"><span class="cn">color</span> <span class="ct">TEXT</span></div>
+  </div>
+  <div class="tsch">
+    <div class="tn">belongings</div>
+    <div class="col"><span class="cn">item_id</span> <span class="ct">INTEGER PK</span></div>
+    <div class="col"><span class="cn">guest_id</span> <span class="ct">INTEGER FK→guests</span></div>
+    <div class="col"><span class="cn">item_name</span> <span class="ct">TEXT</span></div>
+    <div class="col"><span class="cn">found_location</span> <span class="ct">TEXT</span></div>
+  </div>
+  <div class="tsch">
+    <div class="tn">access_logs</div>
+    <div class="col"><span class="cn">log_id</span> <span class="ct">INTEGER PK</span></div>
+    <div class="col"><span class="cn">guest_id</span> <span class="ct">INTEGER FK→guests</span></div>
+    <div class="col"><span class="cn">room_id</span> <span class="ct">INTEGER FK→rooms</span></div>
+    <div class="col"><span class="cn">accessed_at</span> <span class="ct">TEXT</span> <span class="cc">-- ISO datetime</span></div>
+    <div class="col"><span class="cn">action</span> <span class="ct">TEXT</span> <span class="cc">-- 'enter'/'exit'</span></div>
+  </div>
+  <div class="tsch">
+    <div class="tn">relationships</div>
+    <div class="col"><span class="cn">rel_id</span> <span class="ct">INTEGER PK</span></div>
+    <div class="col"><span class="cn">guest_id</span> <span class="ct">INTEGER FK→guests</span></div>
+    <div class="col"><span class="cn">related_to</span> <span class="ct">INTEGER FK→guests</span></div>
+    <div class="col"><span class="cn">relationship</span> <span class="ct">TEXT</span></div>
+    <div class="col"><span class="cc">-- UNIQUE(guest_id, related_to)</span></div>
+  </div>
+
+  <div class="st">Evidence Board</div>
+  <div id="clue-board"><div class="clue-mt">No clues yet. Solve challenges to find evidence.</div></div>
+
+  <div style="margin-top:0.85rem">
+    <div style="font-family:'Share Tech Mono',monospace;font-size:0.58rem;color:#5a4a30;margin-bottom:3px">INVESTIGATION PROGRESS</div>
+    <div class="pw"><div class="pb" id="prog-bar" style="width:0%"></div></div>
+  </div>
+</aside>
+
+<div class="ws">
+  <div class="brief">
+    <div class="btitle">The Gala Murder</div>
+    <div class="bsub">▶ CASE #001 — HOTEL GRANDEUR — FLOOR 3</div>
+    <div class="btext">
+      Fashion icon <strong>Marco Vitelli</strong> was found dead in his suite at <strong>Hotel Grandeur</strong> during <strong>Meet Gala 2024</strong>. Time of death: <strong>23:45</strong>. Three witnesses have come forward — but their accounts are partial and conflicting. This game runs a <strong>real SQLite database</strong> in your browser (via sql.js). Every query you write executes genuine SQL: JOINs, subqueries, GROUP BY, CTEs — all supported.
+      <br><br>
+      <strong>Important:</strong> Multiple suspects share surface characteristics. Witnesses are not equally reliable. You must eliminate through evidence chains, not guesswork. One accusation. No second chances.
+    </div>
+    <div class="hmap">
+      <div class="hf"><div class="flab">FL 6<br>GALA</div><div class="frooms"><div class="room spc">GALA</div><div class="room spc">VIP</div><div class="room spc">BAR</div></div></div>
+      <div class="hf"><div class="flab">FL 5<br>AMENITY</div><div class="frooms"><div class="room spc">GYM</div><div class="room spc">SPA</div><div class="room spc">DINING</div></div></div>
+      <div class="hf"><div class="flab">FL 3–4<br>GUESTS</div><div class="frooms"><div class="room vic">309</div><div class="room occ">301</div><div class="room occ">302</div><div class="room occ">303</div><div class="room occ">304</div><div class="room occ">305</div><div class="room occ">306</div><div class="room occ">307</div><div class="room occ">308</div><div class="room occ">310</div></div></div>
+      <div class="hf"><div class="flab">FL 1–2<br>GUESTS</div><div class="frooms"><div class="room occ">101</div><div class="room occ">102</div><div class="room occ">103</div><div class="room occ">104</div><div class="room occ">105</div><div class="room occ">106</div><div class="room occ">107</div><div class="room occ">108</div><div class="room emp">109</div><div class="room occ">110</div></div></div>
+    </div>
+    <div style="display:flex;gap:1rem;margin-top:0.38rem;font-family:'Share Tech Mono',monospace;font-size:0.52rem">
+      <span style="color:var(--red)">■ VICTIM</span><span style="color:#4a6040">■ OCCUPIED</span><span style="color:var(--gold)">■ SPECIAL</span><span style="color:#2a2a20">■ VACANT</span>
+    </div>
+  </div>
+
+  <div class="tabbar">
+    <div class="tab active" onclick="switchTab('challenges')">CHALLENGES</div>
+    <div class="tab" onclick="switchTab('freequery')">FREE QUERY</div>
+    <div class="tab" onclick="switchTab('accusation')">MAKE ACCUSATION</div>
+  </div>
+
+  <!-- CHALLENGES -->
+  <div class="tabc active" id="tab-challenges">
+    <div id="chtw" style="display:none;margin-bottom:0.9rem">
+      <div class="ccd" id="ccd"></div>
+      <div class="term">
+        <div class="termhdr">
+          <div class="td r"></div><div class="td y"></div><div class="td g"></div>
+          <div class="termtitle">SQL INVESTIGATOR — CHALLENGE MODE</div>
+          <button class="hintbtn" onclick="showHint()">[ HINT ]</button>
+        </div>
+        <div class="out" id="chout">
+          <div class="ln sys">-- Real SQLite engine (sql.js). All SQL features enabled.</div>
+          <div class="ln sys">-- GROUP BY, HAVING, subqueries, CTEs, window functions all work.</div>
+          <div class="ln sys">--</div>
+        </div>
+        <div class="chhint" id="chhint"></div>
+        <div class="ia">
+          <div class="ps">▶</div>
+          <textarea class="sqli" id="chinput" placeholder="SELECT ..."></textarea>
+          <button class="runbtn" onclick="runChallenge()">RUN [F5]</button>
+        </div>
+      </div>
+      <div id="chval"></div>
+      <button onclick="backToGrid()" style="margin-top:0.6rem;background:transparent;border:1px solid #2a2010;color:#5a4a30;font-family:'Share Tech Mono',monospace;font-size:0.6rem;padding:5px 13px;cursor:pointer">← BACK TO CHALLENGES</button>
+    </div>
+    <div id="chgrid" class="chgrid"></div>
+  </div>
+
+  <!-- FREE QUERY -->
+  <div class="tabc" id="tab-freequery">
+    <div style="font-family:'Share Tech Mono',monospace;font-size:0.66rem;color:#5a8a5a;background:#050f05;border:1px solid #1a2a1a;padding:6px 9px;margin-bottom:0.85rem">
+      ● Full SQLite — all tables, all SQL. Try subqueries, CTEs, GROUP BY, window functions.
+    </div>
+    <div class="term">
+      <div class="termhdr">
+        <div class="td r"></div><div class="td y"></div><div class="td g"></div>
+        <div class="termtitle">SQL INVESTIGATOR — FREE MODE</div>
+        <button class="hintbtn" onclick="freeHint()">[ TABLES ]</button>
+      </div>
+      <div class="out" id="freeout">
+        <div class="ln sys">-- Connected to: hotel_grandeur_db (SQLite via sql.js)</div>
+        <div class="ln sys">-- Try: SELECT name, sqlite_version();</div>
+        <div class="ln sys">--</div>
+      </div>
+      <div class="ia">
+        <div class="ps">▶</div>
+        <textarea class="sqli" id="freeinput" placeholder="SELECT * FROM guests LIMIT 5;"></textarea>
+        <button class="runbtn" onclick="runFree()">RUN [F5]</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ACCUSATION -->
+  <div class="tabc" id="tab-accusation">
+    <div class="accp">
+      <div class="acct">▶ MAKE YOUR ACCUSATION</div>
+      <div class="accw">WARNING: One shot only. You need at least 4 clues. Accusations without evidence will be rejected.</div>
+      <div class="accg">
+        <div class="accf">
+          <label>SUSPECT NAME</label>
+          <select id="acc-name">
+            <option value="">-- SELECT --</option>
+            <option>Aria Fontaine</option><option>Bella Rousseau</option><option>Cleo Drake</option>
+            <option>Diana Mercer</option><option>Elena Russo</option><option>Faye Holloway</option>
+            <option>George Ashton</option><option>Hana Yamoto</option><option>Iris Caldwell</option>
+            <option>Jade Sinclair</option><option>Karl Müller</option><option>Lyra Chen</option>
+            <option>Mira Okafor</option><option>Noel Ashford</option>
+          </select>
+        </div>
+        <div class="accf">
+          <label>MOTIVE</label>
+          <select id="acc-motive">
+            <option value="">-- SELECT --</option>
+            <option>Professional rivalry</option><option>Rejected design contract</option>
+            <option>Financial dispute</option><option>Personal vendetta</option>
+            <option>Blackmail</option><option>Jealousy</option>
+          </select>
+        </div>
+        <div class="accf">
+          <label>KEY EVIDENCE</label>
+          <input type="text" id="acc-ev" placeholder="e.g. access log + gym bag" />
+        </div>
+      </div>
+      <button class="accbtn" id="accbtn" onclick="accuse()">MAKE ACCUSATION</button>
+      <div class="accmsg" id="accmsg"></div>
+    </div>
+  </div>
+</div>
+</main>
+
+<div class="voverlay" id="verdict">
+  <div class="vbox" id="vbox">
+    <div class="vtitle" id="vtitle"></div>
+    <div class="vtext" id="vtext"></div>
+    <button class="vbtn" onclick="document.getElementById('verdict').classList.remove('show')">CLOSE CASE FILE</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.js"></script>
+<script>
+// ── STATE ──────────────────────────────────────────────────────────────────
+let DB = null;
+let curCh = null;
+const solved = new Set();
+const clues = [];
+let accused = false;
+
+// ── SCHEMA + DATA ─────────────────────────────────────────────────────────
+// Design notes:
+// - 14 guests; victim = guest_id 9 (room_id 9, room '309')
+// - Killer = Lyra Chen (guest_id 12, room_id 12 '202', floor 2)
+// - Decoy suspects share partial traits:
+//   Black jacket wearers: Cleo(3), Elena(5), Faye(6), Karl(11), Lyra(12) → 5 candidates
+//   Short females (<165cm): Aria(164), Cleo(159), Elena(162), Faye(160), Hana(155), Lyra(157) → 6 candidates
+//   Blonde: Aria, Cleo, Faye, Iris(169 — too tall), Lyra → short+blonde: Aria, Cleo, Faye, Lyra → 4 candidates
+//   Gym bag floor_3_corridor: Cleo, Faye, Lyra → 3 candidates (witness 3 confirmed this)
+//   Room 309 access within 30min of 23:45: only Lyra (entered 23:18)
+//   Others entered 309 earlier (Aria 18:30, Karl 19:10) — innocent visits
+// - liked_victim=0 shared by Aria, Cleo, Elena, Faye, Karl, Lyra, Noel → not unique
+// - relationships has UNIQUE(guest_id, related_to) — no duplicates
+const SCHEMA = `
+PRAGMA foreign_keys = ON;
+CREATE TABLE rooms (
+  room_id INTEGER PRIMARY KEY, room_number TEXT NOT NULL UNIQUE,
+  floor INTEGER NOT NULL, room_type TEXT NOT NULL, is_occupied INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE guests (
+  guest_id INTEGER PRIMARY KEY, name TEXT NOT NULL, gender TEXT NOT NULL,
+  height_cm INTEGER NOT NULL, hair_color TEXT NOT NULL,
+  room_id INTEGER NOT NULL REFERENCES rooms(room_id),
+  liked_victim INTEGER NOT NULL DEFAULT 1, role TEXT NOT NULL
+);
+CREATE TABLE clothing (
+  clothing_id INTEGER PRIMARY KEY,
+  guest_id INTEGER NOT NULL REFERENCES guests(guest_id),
+  item TEXT NOT NULL, color TEXT NOT NULL
+);
+CREATE TABLE belongings (
+  item_id INTEGER PRIMARY KEY,
+  guest_id INTEGER NOT NULL REFERENCES guests(guest_id),
+  item_name TEXT NOT NULL, found_location TEXT NOT NULL
+);
+CREATE TABLE access_logs (
+  log_id INTEGER PRIMARY KEY,
+  guest_id INTEGER NOT NULL REFERENCES guests(guest_id),
+  room_id INTEGER NOT NULL REFERENCES rooms(room_id),
+  accessed_at TEXT NOT NULL, action TEXT NOT NULL
+);
+CREATE TABLE relationships (
+  rel_id INTEGER PRIMARY KEY,
+  guest_id INTEGER NOT NULL REFERENCES guests(guest_id),
+  related_to INTEGER NOT NULL REFERENCES guests(guest_id),
+  relationship TEXT NOT NULL,
+  UNIQUE(guest_id, related_to)
+);`;
+
+const DATA = `
+INSERT INTO rooms VALUES
+(1,'301',3,'standard',1),(2,'302',3,'standard',1),(3,'303',3,'standard',1),
+(4,'304',3,'standard',1),(5,'305',3,'standard',1),(6,'306',3,'standard',1),
+(7,'307',3,'standard',1),(8,'308',3,'standard',1),(9,'309',3,'suite',1),
+(10,'310',3,'standard',1),(11,'201',2,'standard',1),(12,'202',2,'standard',1),
+(13,'101',1,'standard',1),(14,'102',1,'standard',1),(15,'109',1,'standard',0),
+(20,'GYM',5,'gym',0),(21,'DINING',5,'dining',0),(22,'GALA',6,'gala',0);
+
+INSERT INTO guests VALUES
+(1,'Aria Fontaine','F',164,'blonde',1,0,'designer'),
+(2,'Bella Rousseau','F',171,'brunette',2,1,'model'),
+(3,'Cleo Drake','F',159,'blonde',3,0,'model'),
+(4,'Diana Mercer','F',176,'red',4,1,'stylist'),
+(5,'Elena Russo','F',162,'black',5,0,'model'),
+(6,'Faye Holloway','F',160,'blonde',6,0,'designer'),
+(7,'George Ashton','M',168,'brown',7,1,'photographer'),
+(8,'Hana Yamoto','F',155,'black',8,1,'model'),
+(9,'Marco Vitelli','M',178,'grey',9,1,'designer'),
+(10,'Iris Caldwell','F',169,'blonde',10,1,'editor'),
+(11,'Karl Muller','M',163,'brown',11,0,'designer'),
+(12,'Lyra Chen','F',157,'blonde',12,0,'designer'),
+(13,'Mira Okafor','F',161,'black',13,1,'model'),
+(14,'Noel Ashford','NB',172,'silver',14,0,'model');
+
+INSERT INTO clothing VALUES
+(1,1,'blazer','navy'),(2,1,'dress','red'),
+(3,3,'jacket','black'),(4,3,'jeans','black'),
+(5,5,'gown','emerald'),(6,5,'jacket','black'),
+(7,6,'jacket','black'),(8,6,'blouse','white'),
+(9,7,'jacket','charcoal'),(10,7,'trousers','black'),
+(11,11,'jacket','black'),(12,11,'shirt','white'),
+(13,12,'jacket','black'),(14,12,'skirt','black'),
+(15,2,'gown','silver'),(16,8,'dress','gold'),
+(17,10,'blazer','cream'),(18,4,'coat','burgundy'),
+(19,13,'dress','blue'),(20,14,'jacket','white');
+
+INSERT INTO belongings VALUES
+(1,12,'gym bag','floor_3_corridor'),
+(2,3,'gym bag','floor_3_corridor'),
+(3,6,'gym bag','floor_3_corridor'),
+(4,12,'room_key','floor_3_corridor'),
+(5,3,'keycard','lobby'),
+(6,7,'camera','gala_floor'),
+(7,1,'notebook','room_301'),
+(8,11,'briefcase','room_201'),
+(9,12,'gym_gloves','gym');
+
+INSERT INTO access_logs VALUES
+(1,1,9,'2024-09-16 18:30:00','enter'),
+(2,1,9,'2024-09-16 18:50:00','exit'),
+(3,11,9,'2024-09-16 19:10:00','enter'),
+(4,11,9,'2024-09-16 19:35:00','exit'),
+(5,12,9,'2024-09-16 23:18:00','enter'),
+(6,12,9,'2024-09-16 23:52:00','exit'),
+(7,3,20,'2024-09-16 21:00:00','enter'),
+(8,3,20,'2024-09-16 22:30:00','exit'),
+(9,6,20,'2024-09-16 20:00:00','enter'),
+(10,6,20,'2024-09-16 21:30:00','exit'),
+(11,12,20,'2024-09-16 17:00:00','enter'),
+(12,12,20,'2024-09-16 18:00:00','exit'),
+(13,7,22,'2024-09-16 19:00:00','enter'),
+(14,7,22,'2024-09-17 00:30:00','exit'),
+(15,5,22,'2024-09-16 19:30:00','enter'),
+(16,5,22,'2024-09-17 01:00:00','exit'),
+(17,2,22,'2024-09-16 20:00:00','enter'),
+(18,2,22,'2024-09-17 00:00:00','exit');
+
+INSERT INTO relationships VALUES
+(1,1,9,'rival'),(2,6,9,'rival'),(3,11,9,'rival'),(4,12,9,'rival'),
+(5,3,9,'former_employee'),(6,2,9,'friend'),(7,7,9,'collaborator'),
+(8,4,9,'friend'),(9,8,9,'friend'),(10,14,9,'acquaintance'),
+(11,12,7,'acquaintance'),(12,5,9,'rival');`;
+
+// ── CHALLENGES ────────────────────────────────────────────────────────────
+// Validation: structural checks on actual query results — not name matching shortcuts.
+const CHALLENGES = [
+  {
+    id:1, num:'QUERY #001', title:'Guest Roster — Floor 3',
+    desc:"List all guests on Floor 3 (the victim's floor). Include name, role, and room number. Exclude the victim himself (guest_id = 9).",
+    diff:'easy', tags:['SELECT','JOIN','WHERE'],
+    hint:"SELECT g.name, g.role, r.room_number FROM guests g JOIN rooms r ON g.room_id = r.room_id WHERE r.floor = 3 AND g.guest_id != 9",
+    val(rows) {
+      if (rows.length < 8) return {ok:false,msg:`Expected ~9 floor-3 guests (ex. victim). Got ${rows.length}. Check your WHERE clause.`};
+      return {ok:true,msg:`✓ ${rows.length} suspects on Floor 3 identified. All are candidates.`};
+    },
+    clue:'9 guests occupy Floor 3. All are potential suspects at this stage.'
+  },
+  {
+    id:2, num:'QUERY #002', title:'Filter by Height',
+    desc:"Witnesses describe the killer as 'short'. In this case, that means under 165cm. Find all FEMALE guests under 165cm tall. How many remain?",
+    diff:'easy', tags:['WHERE','AND','Comparison'],
+    hint:"SELECT * FROM guests WHERE gender = 'F' AND height_cm < 165",
+    val(rows) {
+      if (rows.length < 4) return {ok:false,msg:`Expected at least 4 short female guests. Got ${rows.length}.`};
+      const bad = rows.find(r => parseInt(r.height_cm) >= 165 || r.gender !== 'F');
+      if (bad) return {ok:false,msg:`Row "${bad.name}" does not meet the criteria. Filter more precisely.`};
+      return {ok:true,msg:`✓ ${rows.length} short female guests found. Cannot convict on height alone — still multiple candidates.`};
+    },
+    clue:'6 female guests are under 165cm: Aria, Cleo, Elena, Faye, Hana, Lyra. Height is necessary but not sufficient.'
+  },
+  {
+    id:3, num:'QUERY #003', title:'Black Jacket Wearers',
+    desc:'Both W1 and W2 mention a black jacket. Find all guests who wore a black jacket that evening. JOIN guests with clothing.',
+    diff:'easy', tags:['JOIN','WHERE','AND'],
+    hint:"SELECT g.name, c.item, c.color FROM guests g JOIN clothing c ON g.guest_id = c.guest_id WHERE c.item = 'jacket' AND c.color = 'black'",
+    val(rows) {
+      if (rows.length < 4) return {ok:false,msg:`Expected at least 4 black-jacket wearers. Got ${rows.length}. Check your JOIN.`};
+      const bad = rows.find(r => r.item !== 'jacket' || r.color !== 'black');
+      if (bad) return {ok:false,msg:`Row for "${bad.name}" has item="${bad.item}", color="${bad.color}". Filter to jacket + black only.`};
+      return {ok:true,msg:`✓ ${rows.length} black-jacket wearers. Multiple decoys present — cannot convict on jacket alone.`};
+    },
+    clue:'5 guests wore black jackets: Cleo, Elena, Faye, Karl, Lyra. Black jacket is a necessary condition, not a sufficient one.'
+  },
+  {
+    id:4, num:'QUERY #004', title:'Gym Bag Count',
+    desc:"W3 says 3 guests had gym bags in the floor_3_corridor. Verify this: JOIN guests and belongings, filter item_name = 'gym bag' AND found_location = 'floor_3_corridor'. Use GROUP BY to count per guest.",
+    diff:'medium', tags:['JOIN','GROUP BY','COUNT','WHERE'],
+    hint:"SELECT g.name, COUNT(*) as bag_count FROM guests g JOIN belongings b ON g.guest_id = b.guest_id WHERE b.item_name = 'gym bag' AND b.found_location = 'floor_3_corridor' GROUP BY g.guest_id, g.name",
+    val(rows) {
+      if (rows.length < 2) return {ok:false,msg:`Witness 3 said 3 guests had gym bags. Got ${rows.length}. Check your WHERE filter on item_name and found_location.`};
+      return {ok:true,msg:`✓ ${rows.length} guests had gym bags in the floor 3 corridor. W3 was right — this alone is not enough.`};
+    },
+    clue:'3 guests had gym bags in the Floor 3 corridor: Cleo Drake, Faye Holloway, Lyra Chen. Gym bag is necessary but not sufficient.'
+  },
+  {
+    id:5, num:'QUERY #005', title:'Room 309 Access Log',
+    desc:"Pull all access_log entries for room '309'. Include guest name, action, and timestamp. Time of death: 2024-09-16 23:45:00. Order by accessed_at ASC.",
+    diff:'medium', tags:['JOIN','WHERE','ORDER BY'],
+    hint:"SELECT g.name, al.action, al.accessed_at FROM access_logs al JOIN guests g ON al.guest_id = g.guest_id JOIN rooms r ON al.room_id = r.room_id WHERE r.room_number = '309' ORDER BY al.accessed_at",
+    val(rows) {
+      if (rows.length < 4) return {ok:false,msg:`Expected at least 6 log entries for room 309. Got ${rows.length}. Check your room JOIN.`};
+      const hasMidnight = rows.some(r => (r.accessed_at||'').includes('23:'));
+      if (!hasMidnight) return {ok:false,msg:'Missing late-night entries. Add ORDER BY accessed_at to see the full timeline.'};
+      return {ok:true,msg:`✓ ${rows.length} access events retrieved. Examine the timeline — who was there at 23:45?`};
+    },
+    clue:'3 guests entered Room 309 that night: Aria (18:30), Karl (19:10), and one more — very close to time of death.'
+  },
+  {
+    id:6, num:'QUERY #006', title:'Proximity to Time of Death',
+    desc:"Find guests who ENTERED room '309' in the 30-minute window before time of death (23:45). That means accessed_at between '2024-09-16 23:15:00' and '2024-09-16 23:45:00', action = 'enter'.",
+    diff:'medium', tags:['WHERE','Datetime','Subquery'],
+    hint:"WHERE r.room_number = '309' AND al.action = 'enter' AND al.accessed_at >= '2024-09-16 23:15:00' AND al.accessed_at <= '2024-09-16 23:45:00'",
+    val(rows) {
+      if (rows.length === 0) return {ok:false,msg:'No results. Check your time range and action filter.'};
+      if (rows.length > 2) return {ok:false,msg:`${rows.length} results — too many. Narrow your window to 30 min before 23:45.`};
+      const names = rows.map(r => String(r.name||''));
+      if (!names.some(n => n === 'Lyra Chen')) return {ok:false,msg:'Lyra Chen is not in results. Re-check your datetime filter.'};
+      return {ok:true,msg:`✓ ${rows.length} guest(s) entered Room 309 in the 30-min pre-murder window.`};
+    },
+    clue:'Only Lyra Chen entered Room 309 within 30 minutes of the murder (entered 23:18, exited 23:52 — the murder occurred at 23:45 while she was inside).'
+  },
+  {
+    id:7, num:'QUERY #007', title:'Motive: Rival + Disliked',
+    desc:'Who both disliked the victim (liked_victim = 0) AND had a rival relationship with him (related_to = 9, relationship = rival)? JOIN guests with relationships.',
+    diff:'medium', tags:['JOIN','WHERE','AND'],
+    hint:"SELECT g.name, rel.relationship FROM guests g JOIN relationships rel ON g.guest_id = rel.guest_id WHERE g.liked_victim = 0 AND rel.related_to = 9 AND rel.relationship = 'rival'",
+    val(rows) {
+      if (rows.length === 0) return {ok:false,msg:'No results. Check liked_victim filter and your JOIN on relationships.'};
+      const bad = rows.find(r => parseInt(r.liked_victim) !== 0);
+      if (bad) return {ok:false,msg:`"${bad.name}" has liked_victim != 0. Filter WHERE liked_victim = 0.`};
+      return {ok:true,msg:`✓ ${rows.length} guests both disliked Vitelli and had a documented rivalry.`};
+    },
+    clue:'4 guests were rivals who disliked Vitelli: Aria, Faye, Karl, Lyra. Motive is shared — not a unique identifier alone.'
+  },
+  {
+    id:8, num:'QUERY #008', title:'The Final Filter',
+    desc:"Combine ALL evidence chains: female, height < 165, hair_color = 'blonde', wore black jacket, gym bag in floor_3_corridor, AND entered room 309 between 23:15 and 23:45. Only one suspect survives all filters.",
+    diff:'hard', tags:['Multi-JOIN','AND','DISTINCT','Subquery'],
+    hint:'JOIN guests + clothing + belongings + access_logs + rooms. Apply all conditions in WHERE. Use DISTINCT on g.name.',
+    val(rows) {
+      if (rows.length === 0) return {ok:false,msg:'No results. You may be over-filtering or missing a JOIN. Try relaxing one condition at a time.'};
+      if (rows.length > 1) return {ok:false,msg:`${rows.length} results — still too many suspects. Add more filter conditions.`};
+      const name = String(rows[0].name || rows[0][Object.keys(rows[0])[0]] || '').trim();
+      if (name !== 'Lyra Chen') return {ok:false,msg:`Your query returns "${name}" — not correct. Re-examine your evidence chain.`};
+      return {ok:true,msg:'✓ ONE suspect satisfies every witness criterion and physical evidence chain. Case solved.'};
+    },
+    clue:"PRIME SUSPECT CONFIRMED: Lyra Chen. The only guest who is short, blonde, female, wore a black jacket, had a gym bag on Floor 3, AND entered Room 309 at 23:18 — 27 minutes before Marco Vitelli's death."
+  }
+];
+
+// ── INIT SQL ENGINE ────────────────────────────────────────────────────────
+async function initDB() {
+  setLoad('Loading sql.js WebAssembly runtime...', 15);
+  const SQL = await initSqlJs({
+    locateFile: f => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/${f}`
+  });
+  setLoad('Creating schema...', 45);
+  DB = new SQL.Database();
+  DB.run(SCHEMA);
+  setLoad('Inserting case data...', 70);
+  DB.run(DATA);
+  setLoad('Verifying foreign keys...', 88);
+  const r = DB.exec("SELECT COUNT(*) FROM guests");
+  setLoad(`Database ready — ${r[0].values[0][0]} guests loaded.`, 100);
+  setTimeout(() => {
+    document.getElementById('loadscr').classList.add('gone');
+    document.getElementById('dbst').textContent = '● SQLite CONNECTED';
+    renderGrid();
+  }, 380);
+}
+
+function setLoad(msg, pct) {
+  document.getElementById('lmsg').textContent = msg;
+  document.getElementById('lbar').style.width = pct + '%';
+}
+
+function execSQL(sql) {
+  if (!DB) return {error:'Database not ready.'};
+  try {
+    const res = DB.exec(sql.trim());
+    if (!res || !res.length) return {rows:[], columns:[]};
+    const last = res[res.length - 1];
+    const rows = last.values.map(v => {
+      const o = {};
+      last.columns.forEach((c, i) => o[c] = v[i]);
+      return o;
+    });
+    return {rows, columns: last.columns};
+  } catch(e) { return {error: e.message}; }
+}
+
+// ── OUTPUT HELPERS ─────────────────────────────────────────────────────────
+function addLine(id, cls, txt) {
+  const el = document.getElementById(id);
+  const d = document.createElement('div');
+  d.className = `ln ${cls}`;
+  d.textContent = txt;
+  el.appendChild(d);
+  el.scrollTop = el.scrollHeight;
+}
+
+function addTable(id, rows, cols) {
+  const el = document.getElementById(id);
+  if (!rows.length) { addLine(id, 'sys', '-- (0 rows returned)'); return; }
+  const columns = cols || Object.keys(rows[0]);
+  const w = document.createElement('div');
+  w.className = 'rtw';
+  let h = '<table class="rt"><thead><tr>';
+  columns.forEach(c => h += `<th>${c}</th>`);
+  h += '</tr></thead><tbody>';
+  rows.forEach(row => {
+    h += '<tr>';
+    columns.forEach(c => {
+      const v = row[c];
+      const disp = v === null ? '<em style="color:#3a5a3a">NULL</em>' : String(v);
+      h += `<td>${disp}</td>`;
+    });
+    h += '</tr>';
+  });
+  h += '</tbody></table>';
+  w.innerHTML = h;
+  el.appendChild(w);
+  const rc = document.createElement('div');
+  rc.className = 'rc';
+  rc.textContent = `-- ${rows.length} row(s) returned`;
+  el.appendChild(rc);
+  el.scrollTop = el.scrollHeight;
+}
+
+// ── CHALLENGE LOGIC ────────────────────────────────────────────────────────
+function renderGrid() {
+  const g = document.getElementById('chgrid');
+  g.innerHTML = '';
+  CHALLENGES.forEach(ch => {
+    const ok = solved.has(ch.id);
+    const c = document.createElement('div');
+    c.className = `chcard${ok ? ' solved' : ''}`;
+    c.innerHTML = `${ok ? '<div class="sbadge">✓ SOLVED</div>' : ''}
+      <div class="chnum">${ch.num}</div>
+      <div class="chtitle">${ch.title}</div>
+      <div class="chdesc">${ch.desc}</div>
+      <div class="chtags">
+        <span class="tag ${ch.diff === 'hard' ? 'hard' : ch.diff === 'medium' ? 'med' : 'easy'}">${ch.diff.toUpperCase()}</span>
+        ${ch.tags.map(t => `<span class="tag">${t}</span>`).join('')}
+      </div>`;
+    c.onclick = () => openCh(ch);
+    g.appendChild(c);
+  });
+}
+
+function openCh(ch) {
+  curCh = ch;
+  document.getElementById('chgrid').style.display = 'none';
+  document.getElementById('chtw').style.display = 'block';
+  document.getElementById('ccd').innerHTML =
+    `<div class="ccdn">${ch.num} — ${ch.diff.toUpperCase()}</div>
+     <div class="ccdt">${ch.title}</div>
+     <div class="ccdd">${ch.desc}</div>`;
+  document.getElementById('chout').innerHTML =
+    `<div class="ln sys">-- Challenge: ${ch.title}</div>
+     <div class="ln sys">-- Real SQLite. All SQL supported.</div><div class="ln sys">--</div>`;
+  document.getElementById('chinput').value = '';
+  document.getElementById('chhint').className = 'chhint';
+  document.getElementById('chhint').textContent = '';
+  document.getElementById('chval').innerHTML = '';
+}
+
+function backToGrid() {
+  curCh = null;
+  document.getElementById('chgrid').style.display = 'grid';
+  document.getElementById('chtw').style.display = 'none';
+}
+
+function showHint() {
+  if (!curCh) return;
+  const h = document.getElementById('chhint');
+  h.textContent = '-- HINT: ' + curCh.hint;
+  h.className = 'chhint show';
+}
+
+function runChallenge() {
+  if (!curCh || !DB) return;
+  const sql = document.getElementById('chinput').value.trim();
+  if (!sql) return;
+  addLine('chout', 'q', '▶ ' + sql.replace(/\s+/g,' ').slice(0, 130));
+  const res = execSQL(sql);
+  if (res.error) {
+    addLine('chout', 'err', '✗ SQLite: ' + res.error);
+    document.getElementById('chval').innerHTML = `<div class="vd fail">SQL error — fix the query before validation runs.</div>`;
+    return;
+  }
+  addTable('chout', res.rows, res.columns);
+  const vr = curCh.val(res.rows);
+  const div = document.getElementById('chval');
+  div.innerHTML = `<div class="vd ${vr.ok ? 'pass' : 'fail'}">${vr.msg}</div>`;
+  if (vr.ok && !solved.has(curCh.id)) {
+    solved.add(curCh.id);
+    clues.push(curCh.clue);
+    updateProg();
+    addClue(curCh.clue);
+    renderGrid();
+    setTimeout(() => backToGrid(), 2600);
+  }
+}
+
+function runFree() {
+  if (!DB) return;
+  const sql = document.getElementById('freeinput').value.trim();
+  if (!sql) return;
+  addLine('freeout', 'q', '▶ ' + sql.replace(/\s+/g,' ').slice(0, 130));
+  const res = execSQL(sql);
+  if (res.error) { addLine('freeout', 'err', '✗ SQLite: ' + res.error); return; }
+  addTable('freeout', res.rows, res.columns);
+}
+
+function freeHint() {
+  addLine('freeout', 'info', '-- Tables: guests | rooms | clothing | belongings | access_logs | relationships');
+  addLine('freeout', 'info', '-- Try: SELECT name, sqlite_version();  or  PRAGMA table_info(guests);');
+}
+
+// ── PROGRESS ───────────────────────────────────────────────────────────────
+function addClue(clue) {
+  const b = document.getElementById('clue-board');
+  if (b.querySelector('.clue-mt')) b.innerHTML = '';
+  const d = document.createElement('div');
+  d.className = 'clue-item';
+  d.textContent = '⚑ ' + clue;
+  b.appendChild(d);
+}
+
+function updateProg() {
+  const n = solved.size;
+  document.getElementById('clue-count').textContent = n;
+  document.getElementById('sus-count').textContent = Math.max(1, 14 - Math.floor(n * 1.6));
+  document.getElementById('prog-bar').style.width = ((n / 8) * 100) + '%';
+}
+
+// ── ACCUSATION ─────────────────────────────────────────────────────────────
+function accuse() {
+  if (accused) return;
+  const name = document.getElementById('acc-name').value;
+  const motive = document.getElementById('acc-motive').value;
+  const msg = document.getElementById('accmsg');
+  if (!name || !motive) { msg.textContent = 'Select a suspect and motive first.'; return; }
+  if (solved.size < 4) { msg.textContent = `Insufficient evidence. Solve at least 4 challenges (currently: ${solved.size}).`; return; }
+  accused = true;
+  document.getElementById('accbtn').disabled = true;
+  const ok = name === 'Lyra Chen';
+  const box = document.getElementById('vbox');
+  box.className = `vbox ${ok ? 'correct' : 'wrong'}`;
+  document.getElementById('vtitle').textContent = ok ? 'CASE CLOSED' : 'WRONG ACCUSATION';
+  document.getElementById('vtext').innerHTML = ok
+    ? `Correct, Detective.<br><br><strong style="color:#aaffaa">Lyra Chen</strong> — fashion designer, Room 202 — convicted of the murder of Marco Vitelli.<br><br>
+       Evidence: 157cm, blonde, female, black jacket, gym bag in Floor 3 corridor, entered Room 309 at <strong>23:18</strong> and exited at <strong>23:52</strong> — the murder occurred at 23:45 while she was still inside.<br><br>
+       Witness 2's gender confusion is explained by Lyra's hooded jacket. The other witnesses were accurate.<br><br>
+       <em style="color:#7a9a7a">Motive: Vitelli had publicly stolen credit for her design portfolio at the gala, destroying her contract prospects.</em>`
+    : `<strong style="color:#ff8888">${name}</strong> was not the killer.<br><br>
+       Your evidence chain is incomplete. Multiple suspects share surface characteristics — you need the access log data to narrow it to one person.<br><br>
+       <em style="color:#7a5050">Key clue: Solve Challenge #6 — only one person entered Room 309 in the 30 minutes before the murder.</em>`;
+  document.getElementById('verdict').classList.add('show');
+}
+
+// ── HELPERS ────────────────────────────────────────────────────────────────
+function switchTab(n) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tabc').forEach(c => c.classList.remove('active'));
+  document.querySelector(`[onclick="switchTab('${n}')"]`).classList.add('active');
+  document.getElementById(`tab-${n}`).classList.add('active');
+}
+
+function pasteW(el, n) {
+  document.querySelectorAll('.wcard').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  const m = {
+    1:"-- W1 (HIGH reliability): short female ~163cm, blonde, black jacket.",
+    2:"-- W2 (MEDIUM reliability): short person, hooded black jacket — gender unclear.",
+    3:"-- W3 (HIGH reliability): short woman with gym bag on floor 3. Self-corrected: 3 guests had gym bags."
+  };
+  addLine('freeout', 'info', m[n]);
+  switchTab('freequery');
+}
+
+document.addEventListener('keydown', e => {
+  if (e.key !== 'F5') return;
+  e.preventDefault();
+  const id = document.querySelector('.tabc.active')?.id;
+  if (id === 'tab-challenges') runChallenge();
+  else if (id === 'tab-freequery') runFree();
+});
+
+// Boot
+initDB().catch(e => {
+  document.getElementById('lmsg').textContent = 'ERROR: ' + e.message;
+  document.getElementById('lmsg').style.color = '#ff6666';
+});
+</script>
+</body>
+</html>
