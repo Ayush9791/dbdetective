@@ -416,6 +416,32 @@ const solved = new Set();
 const clues = [];
 let accused = false;
 
+// ── GAME STATE PERSISTENCE ──────────────────────────────────────────────
+const GAME_STORAGE_KEY = 'dbdet_game_v1';
+
+function loadGameState() {
+  try {
+    const s = JSON.parse(localStorage.getItem(GAME_STORAGE_KEY) || '{}');
+    if (Array.isArray(s.solvedChallenges)) {
+      s.solvedChallenges.forEach(id => solved.add(id));
+    }
+    if (Array.isArray(s.clues)) {
+      clues.push(...s.clues);
+      clues.forEach(c => addClue(c));
+    }
+    updateProg();
+  } catch { /* ignore corrupt storage */ }
+}
+
+function saveGameState() {
+  try {
+    localStorage.setItem(GAME_STORAGE_KEY, JSON.stringify({
+      solvedChallenges: [...solved],
+      clues
+    }));
+  } catch { /* ignore */ }
+}
+
 // ── SCHEMA + DATA ─────────────────────────────────────────────────────────
 // Design notes:
 // - 14 guests; victim = guest_id 9 (room_id 9, room '309')
@@ -485,7 +511,7 @@ INSERT INTO guests VALUES
 (8,'Hana Yamoto','F',155,'black',8,1,'model'),
 (9,'Marco Vitelli','M',178,'grey',9,1,'designer'),
 (10,'Iris Caldwell','F',169,'blonde',10,1,'editor'),
-(11,'Karl Muller','M',163,'brown',11,0,'designer'),
+(11,'Karl Müller','M',163,'brown',11,0,'designer'),
 (12,'Lyra Chen','F',157,'blonde',12,0,'designer'),
 (13,'Mira Okafor','F',161,'black',13,1,'model'),
 (14,'Noel Ashford','NB',172,'silver',14,0,'model');
@@ -585,7 +611,13 @@ const CHALLENGES = [
     diff:'medium', tags:['JOIN','GROUP BY','COUNT','WHERE'],
     hint:"SELECT g.name, COUNT(*) as bag_count FROM guests g JOIN belongings b ON g.guest_id = b.guest_id WHERE b.item_name = 'gym bag' AND b.found_location = 'floor_3_corridor' GROUP BY g.guest_id, g.name",
     val(rows) {
-      if (rows.length < 2) return {ok:false,msg:`Witness 3 said 3 guests had gym bags. Got ${rows.length}. Check your WHERE filter on item_name and found_location.`};
+      const expected = new Set(['Cleo Drake','Faye Holloway','Lyra Chen']);
+      const names = new Set(rows.map(r => String(r.name||'').trim()));
+      if (rows.length < 2) return {ok:false,msg:`Witness 3 said 3 guests had gym bags. Got ${rows.length}.`};
+      const missing = [...expected].filter(n => !names.has(n));
+      if (missing.length) return {ok:false,msg:`Missing gym-bag guests: ${missing.join(', ')}. Check your WHERE filter.`};
+      const extra = [...names].filter(n => !expected.has(n));
+      if (extra.length) return {ok:false,msg:`Unexpected guests: ${extra.join(', ')}. Narrow your filter to the floor 3 corridor.`};
       return {ok:true,msg:`✓ ${rows.length} guests had gym bags in the floor 3 corridor. W3 was right — this alone is not enough.`};
     },
     clue:'3 guests had gym bags in the Floor 3 corridor: Cleo Drake, Faye Holloway, Lyra Chen. Gym bag is necessary but not sufficient.'
@@ -663,6 +695,7 @@ async function initDB() {
   setTimeout(() => {
     document.getElementById('loadscr').classList.add('gone');
     document.getElementById('dbst').textContent = '● SQLite CONNECTED';
+    loadGameState();
     renderGrid();
   }, 380);
 }
@@ -794,6 +827,7 @@ function runChallenge() {
   if (vr.ok && !solved.has(curCh.id)) {
     solved.add(curCh.id);
     clues.push(curCh.clue);
+    saveGameState();
     updateProg();
     addClue(curCh.clue);
     renderGrid();
@@ -839,7 +873,9 @@ function accuse() {
   const name = document.getElementById('acc-name').value;
   const motive = document.getElementById('acc-motive').value;
   const msg = document.getElementById('accmsg');
+  const evidence = document.getElementById('acc-ev').value.trim();
   if (!name || !motive) { msg.textContent = 'Select a suspect and motive first.'; return; }
+  if (!evidence) { msg.textContent = 'Describe the key evidence before accusing.'; return; }
   if (solved.size < 4) { msg.textContent = `Insufficient evidence. Solve at least 4 challenges (currently: ${solved.size}).`; return; }
   accused = true;
   document.getElementById('accbtn').disabled = true;
